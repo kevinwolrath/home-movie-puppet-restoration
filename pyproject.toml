@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "home-movie-puppet-restoration"
+version = "0.1.0"
+description = "Local-first workprint-driven film/video reconstruction toolkit"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+analysis = ["numpy>=1.26", "opencv-python-headless>=4.9", "scenedetect>=0.6"]
+timeline = ["opentimelineio>=0.17"]
+dev = ["pytest>=8", "ruff>=0.7", "mypy>=1.13"]
+
+[project.scripts]
+puppet-restore = "puppet_restore.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/puppet_restore"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
