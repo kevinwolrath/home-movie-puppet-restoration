@@ -1,0 +1,19 @@
+# First milestone — two-minute smoke test
+This explicit milestone supersedes the full-engine implementation order in CLAUDE.md and roadmap until the user approves further work. Read this file first. Use user-supplied media for which processing is authorized; do not upload media externally. Source paths are local, configurable, and excluded from Git.
+
+## Inputs and selection
+Use projects/puppet-theatre/sources/good-quality-master.mkv and original-workprint.mkv (or configured alternatives), plus references supplied by the user. User will provide exact scene anchors locally. A: 60 seconds of degraded surviving workprint footage, preferably a deleted funeral sequence with no high-quality equivalent. B: 60 seconds around an unfinished effects sequence (balcony matte absent, visible puppeteer) or a verified storyboard-only gap; preserve existing usable footage and synthesize only the missing visual intervals. If no suitable gap is found, report it rather than pretending a deleted scene is unfilmed. Select exact timestamps after inspecting actual inputs and record in ignored project manifest. No full-film analysis or processing. Limit reference extraction to relevant shots and nearby context; seek directly to selected ranges.
+
+## Acceptance contract (freeze runnable assertions first)
+- SMK-01: two outputs each exactly 60 seconds at chosen CFR, total 120 seconds; verify frame counts and audio duration with ffprobe. No processing of other film sections beyond bounded reference extraction.
+- SMK-02: source SHA-256 unchanged; no media or model weights committed, no external uploads.
+- SMK-03: A retains original shot order, framing, performance and workprint audio; generate before/after comparison, denoise/deinterlace only as applicable, upscale and optional reference-guided colourisation as separate reversible stages. No substitution of alternate takes.
+- SMK-04: B contains actual newly generated moving imagery in missing intervals, using local reference-conditioned model; no still-image pan, unrelated footage, fake generation or placeholder presented as result. Preserve existing footage/audio wherever usable; do not invent dialogue. Record generated ranges and references.
+- SMK-05: run on Windows NVIDIA 8 GB VRAM with quantisation/offload/tiling as supported; benchmark first short shot, log peak memory and runtime, checkpoint per shot and resume without repeating completed work. If model fails, report actual failure and keep A usable.
+- SMK-06: output playable A-restored.mp4, B-reconstructed.mp4 and combined 120-second preview; separate original/after comparisons, provenance manifest and concise review report. Comparison files are not part of the 120-second final preview. Human visual approval required before expanding scope.
+
+## Implementation
+Use FFmpeg/FFprobe, Python and existing local restoration tools; use ComfyUI with an appropriate licensed local image/video-conditioned model for B. Choose model based on actual 8 GB compatibility, not a hardcoded assumption. Start with short 2–5 second generations, preserve temporal continuity and match practical puppet texture, camera and lighting. Do not spend on APIs or cloud GPUs. Build only minimal reusable scripts and job manifest needed for the smoke test, not the full UI or full-film matching engine. No mock core operations or weakened frozen assertions. Record commands, logs, diffs and test evidence by SMK ID. If resources are absent, run synthetic fixture checks and stop before claiming real-scene success. Do not proceed to full-film processing without user approval.
+
+## Claude startup prompt
+Read SMOKE_TEST.md first, then CLAUDE.md for general engineering rules. Execute smoke-test issues in order. Implement and run the two-minute experiment on supplied local resources; do not start the broader roadmap. Resolve routine decisions autonomously, report actual outputs and actionable blockers.
