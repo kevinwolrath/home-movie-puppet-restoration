@@ -102,7 +102,7 @@ class Smoke06Config:
     wan_gen_height: int = 512
     wan_steps: int = 20
     wan_cfg: float = 5.0
-    max_segment_frames: int = 109
+    max_segment_frames: int = 81
     flux_unet: str = "flux-2-klein-base-4b-fp8.safetensors"
     flux_clip: str = "qwen_3_4b_fp8_mixed.safetensors"
     flux_vae: str = "full_encoder_small_decoder.safetensors"
@@ -565,9 +565,19 @@ def _run_live_wan22_fun_control_segment(
 
     w_ctrl = _open_ffmpeg_writer(staged_ctrl_path, width=wan_w, height=wan_h, fps=cfg.target_fps, crf=16, preset="fast")
     assert w_ctrl.stdin is not None
+    clahe = cv2.createCLAHE(clipLimit=2.2, tileGridSize=(8, 8))
     for idx in range(wan_len):
         src_f = ctrl_frames[min(idx, len(ctrl_frames) - 1)]
-        smooth = cv2.bilateralFilter(src_f, 7, 50, 50)
+        # Mild adaptive brightness lift + CLAHE ONLY for the Canny structural control signal
+        # so dark VHS/fade-in silhouettes still yield clean puppet/bier/torch edges.
+        mean_luma = float(src_f.mean())
+        if 2.0 < mean_luma < 36.0:
+            gain = min(3.5, 40.0 / max(mean_luma, 1.0))
+            src_f = np.clip(src_f.astype(np.float32) * gain, 0.0, 255.0).astype(np.uint8)
+        lab = cv2.cvtColor(src_f, cv2.COLOR_BGR2LAB)
+        lab[:, :, 0] = clahe.apply(lab[:, :, 0])
+        enh = cv2.cvtColor(lab, cv2.COLOR_LAB2BGR)
+        smooth = cv2.bilateralFilter(enh, 7, 50, 50)
         canvas = np.zeros((wan_h, wan_w, 3), dtype=np.uint8)
         canvas[pad_top : pad_top + active_h, :, :] = cv2.resize(
             smooth, (wan_w, active_h), interpolation=cv2.INTER_AREA
