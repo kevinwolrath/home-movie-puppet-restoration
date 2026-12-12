@@ -69,10 +69,10 @@ class ReconstructionConfig:
     target_width: int = 1920
     target_height: int = 1080
     audio_sample_rate: int = 48000
-    gen_width: int = 768
-    gen_height: int = 320
+    gen_width: int = 896
+    gen_height: int = 512
     max_shot_seconds: float = 3.7
-    steps: int = 18
+    steps: int = 20
     cfg_scale: float = 5.0
     base_seed: int = 202612
     unet_name: str = "Wan2.2-TI2V-5B-Q5_K_M.gguf"
@@ -133,10 +133,10 @@ def build_wan22_comfyui_workflow(
     start_image_name: str,
     positive_prompt: str,
     negative_prompt: str,
-    width: int = 768,
-    height: int = 320,
+    width: int = 896,
+    height: int = 512,
     length_frames: int = 81,
-    steps: int = 18,
+    steps: int = 20,
     cfg: float = 5.0,
     seed: int = 202612,
     filename_prefix: str = "smoke_b_shot",
@@ -206,9 +206,9 @@ def build_wan22_comfyui_workflow(
             "inputs": {
                 "samples": ["9", 0],
                 "vae": ["4", 0],
-                "tile_size": 256,
+                "tile_size": 512,
                 "overlap": 64,
-                "temporal_size": 32,
+                "temporal_size": 64,
                 "temporal_overlap": 8,
             },
         },
@@ -333,17 +333,29 @@ def _detect_active_letterbox_band(video_path: Path, sample_frames: int = 24) -> 
 
 
 def _crop_letterbox_image(src_png: Path, dst_png: Path, target_w: int, target_h: int) -> Path:
-    """Crop black letterbox bars from a reference PNG and resize cleanly to Wan2.2 dimensions."""
+    """Crop black letterbox bars and center-crop proportionally to Wan2.2 dimensions without distortion."""
     img = cv2.imread(str(src_png))
     if img is None:
         raise FileNotFoundError(f"Could not read reference PNG: {src_png}")
-    h, _w, _ = img.shape
+    h, w, _ = img.shape
     row_means = img.mean(axis=(1, 2))
     active = np.where(row_means > 6.0)[0]
     if len(active) >= h // 3:
         y0, y1 = int(active[0]), int(active[-1]) + 1
         if y0 >= int(0.04 * h) or (h - y1) >= int(0.04 * h):
             img = img[y0:y1, :, :]
+            h, w, _ = img.shape
+    # Center-crop to match target aspect ratio cleanly (avoiding aspect squash/stretch).
+    target_ar = target_w / float(target_h)
+    cur_ar = w / float(h)
+    if cur_ar > target_ar * 1.02:
+        new_w = round(h * target_ar)
+        x0 = max(0, (w - new_w) // 2)
+        img = img[:, x0 : x0 + new_w, :]
+    elif cur_ar < target_ar * 0.98:
+        new_h = round(w / target_ar)
+        y0_c = max(0, (h - new_h) // 2)
+        img = img[y0_c : y0_c + new_h, :, :]
     resized = cv2.resize(img, (target_w, target_h), interpolation=cv2.INTER_LANCZOS4)
     dst_png.parent.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(dst_png), resized)
@@ -686,13 +698,22 @@ def _place_shot_frame_into_canvas(
     target_h: int,
     letterbox_band: tuple[int, int],
 ) -> np.ndarray:
-    """Place a generated widescreen frame cleanly into the exact workprint letterbox canvas."""
+    """Place a generated 16:9 frame cleanly into the exact workprint letterbox canvas without distortion."""
     y0, y1 = letterbox_band
     active_h = max(16, y1 - y0)
     if y0 == 0 and y1 == target_h:
         return cv2.resize(shot_frame, (target_w, target_h), interpolation=cv2.INTER_LANCZOS4)
+    # Center-crop vertically to match active cinema aspect ratio before scaling into letterbox band.
+    sh, sw, _ = shot_frame.shape
+    band_ar = target_w / float(active_h)
+    src_ar = sw / float(sh)
+    cropped = shot_frame
+    if src_ar < band_ar * 0.98:
+        crop_h = max(16, round(sw / band_ar))
+        cy0 = max(0, (sh - crop_h) // 2)
+        cropped = shot_frame[cy0 : cy0 + crop_h, :, :]
     canvas = np.zeros((target_h, target_w, 3), dtype=np.uint8)
-    resized = cv2.resize(shot_frame, (target_w, active_h), interpolation=cv2.INTER_LANCZOS4)
+    resized = cv2.resize(cropped, (target_w, active_h), interpolation=cv2.INTER_LANCZOS4)
     canvas[y0:y1, :, :] = resized
     return canvas
 

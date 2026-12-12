@@ -53,8 +53,8 @@
     "class_type": "Wan22ImageToVideoLatent",
     "inputs": {
       "vae": ["4", 0],
-      "width": 768,
-      "height": 320,
+      "width": 896,
+      "height": 512,
       "length": 81,
       "batch_size": 1,
       "start_image": ["5", 0]
@@ -68,7 +68,7 @@
       "negative": ["7", 0],
       "latent_image": ["8", 0],
       "seed": 202612,
-      "steps": 18,
+      "steps": 20,
       "cfg": 5.0,
       "sampler_name": "uni_pc",
       "scheduler": "simple",
@@ -80,9 +80,9 @@
     "inputs": {
       "samples": ["9", 0],
       "vae": ["4", 0],
-      "tile_size": 256,
+      "tile_size": 512,
       "overlap": 64,
-      "temporal_size": 32,
+      "temporal_size": 64,
       "temporal_overlap": 8
     }
   },
