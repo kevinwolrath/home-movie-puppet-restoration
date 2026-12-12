@@ -1,0 +1,120 @@
+{
+  "_meta": {
+    "description": "Reusable 8 GB VRAM ComfyUI API workflow template for Wan2.2-Fun-Control-5B FP8 temporal control-video reconstruction anchored on a master-quality reference keyframe.",
+    "license_notes": "Wan2.2-Fun-Control-5B and UMT5-XXL are Apache 2.0 licensed open weights; run locally only."
+  },
+  "1": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "wan2.2_fun_control_5B_bf16.safetensors",
+      "weight_dtype": "fp8_e4m3fn"
+    }
+  },
+  "2": {
+    "class_type": "ModelSamplingSD3",
+    "inputs": {
+      "model": ["1", 0],
+      "shift": 8.0
+    }
+  },
+  "3": {
+    "class_type": "CLIPLoaderGGUF",
+    "inputs": {
+      "clip_name": "umt5-xxl-encoder-Q5_K_M.gguf",
+      "type": "wan"
+    }
+  },
+  "4": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "wan2.2_vae.safetensors"
+    }
+  },
+  "5": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "RECONSTRUCTED_KEYFRAME.png"
+    }
+  },
+  "6": {
+    "class_type": "LoadVideo",
+    "inputs": {
+      "file": "CONTROL_VIDEO_SLICE.mp4"
+    }
+  },
+  "7": {
+    "class_type": "GetVideoComponents",
+    "inputs": {
+      "video": ["6", 0]
+    }
+  },
+  "8": {
+    "class_type": "Canny",
+    "inputs": {
+      "image": ["7", 0],
+      "low_threshold": 0.08,
+      "high_threshold": 0.28
+    }
+  },
+  "9": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": ["3", 0],
+      "text": "POSITIVE_PROMPT_PLACEHOLDER"
+    }
+  },
+  "10": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": ["3", 0],
+      "text": "modern cgi, generic monster, morphing faces, flicker, blurry, text, watermark"
+    }
+  },
+  "11": {
+    "class_type": "Wan22FunControlToVideo",
+    "inputs": {
+      "positive": ["9", 0],
+      "negative": ["10", 0],
+      "vae": ["4", 0],
+      "width": 896,
+      "height": 512,
+      "length": 81,
+      "batch_size": 1,
+      "ref_image": ["5", 0],
+      "control_video": ["8", 0]
+    }
+  },
+  "12": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": ["2", 0],
+      "positive": ["11", 0],
+      "negative": ["11", 1],
+      "latent_image": ["11", 2],
+      "seed": 20260601,
+      "steps": 20,
+      "cfg": 5.0,
+      "sampler_name": "uni_pc",
+      "scheduler": "simple",
+      "denoise": 1.0
+    }
+  },
+  "13": {
+    "class_type": "VAEDecodeTiled",
+    "inputs": {
+      "samples": ["12", 0],
+      "vae": ["4", 0],
+      "tile_size": 512,
+      "overlap": 64,
+      "temporal_size": 64,
+      "temporal_overlap": 8
+    }
+  },
+  "14": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": ["13", 0],
+      "filename_prefix": "smoke06_ctrl"
+    }
+  }
+}
