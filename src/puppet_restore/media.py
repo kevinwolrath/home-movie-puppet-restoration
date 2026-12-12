@@ -473,13 +473,29 @@ def detect_interlacing(
             bff = kv.get("BFF", 0)
             progressive = kv.get("Progressive", 0)
             undetermined = kv.get("Undetermined", 0)
+    info = probe_media(source_path)
+    field_order = info.video.field_order if info.video else "unknown"
     interlaced_frames = tff + bff
-    is_interlaced = interlaced_frames > max(10, int(0.05 * max(1, progressive + interlaced_frames)))
+    classified = progressive + interlaced_frames
+    interlaced_ratio = interlaced_frames / max(1, classified)
+    # Real interlaced footage exhibits a consistent dominant field parity (either TFF or BFF),
+    # whereas high-frequency temporal noise on progressive frames splits roughly 50/50.
+    field_dominance = abs(tff - bff) / max(1, interlaced_frames)
+    consistent_parity = field_dominance >= 0.55
+    if field_order in {"tt", "bb", "tb", "bt"}:
+        is_interlaced = interlaced_ratio > 0.10 or interlaced_frames > 10
+    elif field_order == "progressive":
+        is_interlaced = consistent_parity and interlaced_frames > 20 and interlaced_ratio > 0.50
+    else:
+        is_interlaced = consistent_parity and interlaced_frames > 15 and interlaced_ratio > 0.35
     return {
+        "field_order": field_order,
         "tff": tff,
         "bff": bff,
         "progressive": progressive,
         "undetermined": undetermined,
+        "interlaced_ratio": round(interlaced_ratio, 4),
+        "field_dominance": round(field_dominance, 4),
         "is_interlaced": is_interlaced,
         "command": cmd,
     }
