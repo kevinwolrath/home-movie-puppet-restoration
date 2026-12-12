@@ -347,9 +347,9 @@ def _segment_foreground_mask(
         cv2.ellipse(fg, (sw // 2, int(sh * 0.55)), (sw // 3, int(sh * 0.42)), 0, 0, 360, 255, -1)
 
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
-    fg = cv2.morphologyEx(fg, cv2.MORPH_CLOSE, kernel)
-    fg = cv2.GaussianBlur(fg, (7, 7), 1.8)
-    return cv2.resize(fg, (w, h), interpolation=cv2.INTER_LINEAR)
+    fg_closed: np.ndarray = cv2.morphologyEx(fg, cv2.MORPH_CLOSE, kernel)
+    fg_blur: np.ndarray = cv2.GaussianBlur(fg_closed, (7, 7), 1.8)
+    return cv2.resize(fg_blur, (w, h), interpolation=cv2.INTER_LINEAR)
 
 
 def _estimate_depth_map(
