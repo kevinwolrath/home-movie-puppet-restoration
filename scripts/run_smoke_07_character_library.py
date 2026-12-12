@@ -41,6 +41,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--manifests-dir", type=Path, required=True)
     parser.add_argument("--comfyui-dir", type=Path, required=True)
     parser.add_argument("--depth-model-dir", type=Path, required=True)
+    parser.add_argument("--embedding-model-dir", type=Path, default=None)
     parser.add_argument("--sources-manifest", type=Path, default=None)
     parser.add_argument("--baseline-provenance", type=Path, default=None)
     parser.add_argument("--smoke05-report", type=Path, default=None)
@@ -154,7 +155,7 @@ def main() -> None:
         sheet_paths[pe.entity_id] = str(p.resolve())
 
     # 5. Held-out identification evaluation & confusion matrix (REQ-05)
-    id_index = CanonicalIdentityIndex.from_assets(extracted_assets)
+    id_index = CanonicalIdentityIndex.from_assets(extracted_assets, embedding_model_dir=args.embedding_model_dir)
     held_out_eval: dict[str, Any] | None = None
     held_out_specs = lib_cfg.get("held_out_evaluation_specs", [])
     if held_out_specs:

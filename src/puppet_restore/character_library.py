@@ -611,6 +611,31 @@ class IdentificationResult:
     evidence_asset_ids: list[str]
 
 
+class _LocalDinoEmbedder:
+    """Optional local DINOv2 semantic visual embedder (CPU, zero network, zero GPU contention)."""
+
+    def __init__(self, model_dir: Path) -> None:
+        from transformers import AutoImageProcessor, AutoModel
+
+        self.processor = AutoImageProcessor.from_pretrained(str(model_dir), local_files_only=True)
+        self.model = AutoModel.from_pretrained(str(model_dir), local_files_only=True)
+        self.model.eval()
+
+    def embed(self, image_bgr: np.ndarray) -> np.ndarray:
+        import torch
+        from PIL import Image
+
+        pil_im = Image.fromarray(cv2.cvtColor(image_bgr, cv2.COLOR_BGR2RGB))
+        inputs = self.processor(images=pil_im, return_tensors="pt")
+        with torch.no_grad():
+            out = self.model(**inputs)
+            hs = out.last_hidden_state[0]
+            cls_tok = hs[0]
+            patch_mean = hs[1:].mean(dim=0)
+            feat = torch.cat([cls_tok, patch_mean], dim=0).cpu().numpy().astype(np.float32)
+        return feat / (float(np.linalg.norm(feat)) + 1e-8)
+
+
 class CanonicalIdentityIndex:
     """Searchable appearance index built strictly from authoritative observed assets (REQ-05)."""
 
@@ -618,13 +643,30 @@ class CanonicalIdentityIndex:
         self,
         records: list[dict[str, Any]],
         gallery_hashes: set[str],
+        embedder: _LocalDinoEmbedder | None = None,
     ) -> None:
         self.records = records
         self.gallery_hashes = gallery_hashes
+        self._embedder = embedder
+
+    def _compute_embedding(self, image_bgr: np.ndarray, mask: np.ndarray | None = None) -> np.ndarray:
+        if self._embedder is not None:
+            return self._embedder.embed(image_bgr)
+        return extract_identity_embedding(image_bgr, mask=mask)
 
     @classmethod
-    def from_assets(cls, assets: list[AssetRecord]) -> CanonicalIdentityIndex:
+    def from_assets(
+        cls,
+        assets: list[AssetRecord],
+        *,
+        embedding_model_dir: Path | None = None,
+    ) -> CanonicalIdentityIndex:
         auth = query_authoritative_assets(assets)
+        embedder = (
+            _LocalDinoEmbedder(embedding_model_dir)
+            if embedding_model_dir is not None and embedding_model_dir.exists()
+            else None
+        )
         records: list[dict[str, Any]] = []
         gallery_hashes: set[str] = set()
         for asset in auth:
@@ -634,7 +676,7 @@ class CanonicalIdentityIndex:
             if im is None:
                 continue
             mask_im = cv2.imread(str(mask_p), cv2.IMREAD_GRAYSCALE) if mask_p.exists() else None
-            emb = extract_identity_embedding(im, mask=mask_im)
+            emb = embedder.embed(im) if embedder is not None else extract_identity_embedding(im, mask=mask_im)
             records.append(
                 {
                     "asset_id": asset.asset_id,
@@ -646,7 +688,7 @@ class CanonicalIdentityIndex:
             )
             gallery_hashes.add(asset.derived_crop_sha256)
             gallery_hashes.add(compute_sha256(crop_p))
-        return cls(records=records, gallery_hashes=gallery_hashes)
+        return cls(records=records, gallery_hashes=gallery_hashes, embedder=embedder)
 
     def identify(
         self,
@@ -667,7 +709,7 @@ class CanonicalIdentityIndex:
                 top_candidates=[],
                 evidence_asset_ids=[],
             )
-        q = extract_identity_embedding(crop_bgr, mask=mask)
+        q = self._compute_embedding(crop_bgr, mask=mask)
         best_by_entity: dict[str, tuple[float, str]] = {}
         for rec in self.records:
             sim = float(np.dot(q, rec["embedding"]))

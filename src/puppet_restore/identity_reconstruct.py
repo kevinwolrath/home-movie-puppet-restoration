@@ -25,9 +25,8 @@ from puppet_restore.funeral_rebuild import _add_subtle_35mm_grain, _crop_active_
 from puppet_restore.media import compute_sha256, verify_source_hashes
 from puppet_restore.scene_rebuild import (
     ComfyUILocalClient,
-    Stage1Config,
     _match_lab_palette,
-    _run_flux2_comfy_pass,
+    _query_gpu_vram_mb,
     _save_labeled_comparison,
 )
 
@@ -78,6 +77,102 @@ def verify_unchanged_outside_mask(
     }
 
 
+def _build_flux2_img2img_region_workflow(
+    *,
+    unet_name: str,
+    clip_name: str,
+    vae_name: str,
+    base_patch_name: str,
+    reference_image_names: list[str],
+    positive_prompt: str,
+    negative_prompt: str,
+    width: int,
+    height: int,
+    steps: int,
+    denoise: float,
+    cfg: float,
+    seed: int,
+    filename_prefix: str,
+) -> dict[str, Any]:
+    """Build FLUX.2 Klein 4B img2img workflow anchored to VAEEncode(base_patch) + canonical ReferenceLatent."""
+    w = max(64, round(width / 32) * 32)
+    h = max(64, round(height / 32) * 32)
+    wf: dict[str, Any] = {
+        "1": {"class_type": "UNETLoader", "inputs": {"unet_name": unet_name, "weight_dtype": "default"}},
+        "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": clip_name, "type": "flux2", "device": "default"}},
+        "3": {"class_type": "VAELoader", "inputs": {"vae_name": vae_name}},
+        "4": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["2", 0], "text": positive_prompt}},
+        "5": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["2", 0], "text": negative_prompt}},
+        "60": {"class_type": "LoadImage", "inputs": {"image": base_patch_name}},
+        "61": {
+            "class_type": "ImageScale",
+            "inputs": {
+                "image": ["60", 0],
+                "upscale_method": "lanczos",
+                "width": w,
+                "height": h,
+                "crop": "disabled",
+            },
+        },
+        "6": {"class_type": "VAEEncode", "inputs": {"pixels": ["61", 0], "vae": ["3", 0]}},
+        "7": {
+            "class_type": "BasicScheduler",
+            "inputs": {
+                "model": ["1", 0],
+                "scheduler": "simple",
+                "steps": int(steps),
+                "denoise": float(denoise),
+            },
+        },
+        "8": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "euler"}},
+        "9": {"class_type": "RandomNoise", "inputs": {"noise_seed": int(seed)}},
+    }
+
+    pos_ref: list[Any] = ["4", 0]
+    neg_ref: list[Any] = ["5", 0]
+    nid = 20
+    for img_name in reference_image_names:
+        load_id = str(nid)
+        scale_id = str(nid + 1)
+        enc_id = str(nid + 2)
+        pos_rl_id = str(nid + 3)
+        neg_rl_id = str(nid + 4)
+        nid += 5
+        wf[load_id] = {"class_type": "LoadImage", "inputs": {"image": img_name}}
+        wf[scale_id] = {
+            "class_type": "ImageScaleToTotalPixels",
+            "inputs": {
+                "image": [load_id, 0],
+                "upscale_method": "lanczos",
+                "megapixels": 0.75,
+                "resolution_steps": 16,
+            },
+        }
+        wf[enc_id] = {"class_type": "VAEEncode", "inputs": {"pixels": [scale_id, 0], "vae": ["3", 0]}}
+        wf[pos_rl_id] = {"class_type": "ReferenceLatent", "inputs": {"conditioning": pos_ref, "latent": [enc_id, 0]}}
+        wf[neg_rl_id] = {"class_type": "ReferenceLatent", "inputs": {"conditioning": neg_ref, "latent": [enc_id, 0]}}
+        pos_ref = [pos_rl_id, 0]
+        neg_ref = [neg_rl_id, 0]
+
+    wf["100"] = {
+        "class_type": "CFGGuider",
+        "inputs": {"model": ["1", 0], "positive": pos_ref, "negative": neg_ref, "cfg": float(cfg)},
+    }
+    wf["101"] = {
+        "class_type": "SamplerCustomAdvanced",
+        "inputs": {
+            "noise": ["9", 0],
+            "guider": ["100", 0],
+            "sampler": ["8", 0],
+            "sigmas": ["7", 0],
+            "latent_image": ["6", 0],
+        },
+    }
+    wf["102"] = {"class_type": "VAEDecode", "inputs": {"samples": ["101", 0], "vae": ["3", 0]}}
+    wf["103"] = {"class_type": "SaveImage", "inputs": {"images": ["102", 0], "filename_prefix": filename_prefix}}
+    return wf
+
+
 def _live_flux2_masked_region_pass(
     *,
     region: RegionAssignment,
@@ -88,13 +183,16 @@ def _live_flux2_masked_region_pass(
     comfyui_dir: Path,
     comfyui_url: str,
     seed: int,
-    steps: int = 28,
+    steps: int = 24,
 ) -> tuple[np.ndarray, dict[str, Any]]:
-    """Run local FLUX.2-klein-base-4b-fp8 on a tight padded crop and composite strictly inside mask_u8."""
+    """Run local FLUX.2-klein-4B img2img (VAEEncode + partial denoise) strictly inside mask_u8."""
+    import requests
+
+    t0 = time.perf_counter()
     h, w = src_bgr.shape[:2]
     x, y, bw, bh = [int(v) for v in region.bbox]
-    pad_x = max(48, round(bw * 0.28))
-    pad_y = max(36, round(bh * 0.28))
+    pad_x = max(56, round(bw * 0.25))
+    pad_y = max(44, round(bh * 0.25))
     x1 = max(0, x - pad_x)
     y1 = max(0, y - pad_y)
     x2 = min(w, x + bw + pad_x)
@@ -102,72 +200,153 @@ def _live_flux2_masked_region_pass(
 
     patch_bgr = src_bgr[y1:y2, x1:x2].copy()
     ph, pw = patch_bgr.shape[:2]
-    # Pick aspect-faithful FLUX.2 resolution (multiples of 16, ~1 MP max for safe 8 GB VRAM)
     aspect = pw / max(float(ph), 1.0)
     if aspect >= 1.5:
-        gen_w, gen_h = 1152, max(512, min(768, round(1152 / aspect / 16) * 16))
+        gen_w, gen_h = 1024, max(448, min(704, round(1024 / aspect / 32) * 32))
     elif aspect <= 0.75:
-        gen_h, gen_w = 1024, max(512, min(768, round(1024 * aspect / 16) * 16))
+        gen_h, gen_w = 960, max(448, min(704, round(960 * aspect / 32) * 32))
     else:
-        gen_w, gen_h = 1024, max(512, min(1024, round(1024 / aspect / 16) * 16))
+        gen_w, gen_h = 960, max(448, min(960, round(960 / aspect / 32) * 32))
 
     reg_dir = output_dir / "regions" / region.region_id
     reg_dir.mkdir(parents=True, exist_ok=True)
-    # Mild Lab palette alignment toward first observed master ref only on the prompt input patch
+
+    # Mild denoise + gentle Lab alignment toward observed canonical reference so img2img starts clean
+    clean_patch = cv2.fastNlMeansDenoisingColored(patch_bgr, None, 4, 4, 7, 15)
     ref0 = cv2.imread(str(ref_paths[0]))
-    patch_in = _match_lab_palette(patch_bgr, ref0, strength=0.35) if ref0 is not None else patch_bgr
+    if ref0 is not None and "flame" not in region.region_id.lower() and "brazier" not in region.region_id.lower():
+        clean_patch = _match_lab_palette(clean_patch, ref0, strength=0.22)
     patch_anchor_png = reg_dir / "source_patch_anchor.png"
-    cv2.imwrite(str(patch_anchor_png), patch_in)
+    cv2.imwrite(str(patch_anchor_png), clean_patch)
+
+    # Choose conservative entity-appropriate denoise so exact geometry/silhouettes NEVER collapse
+    if region.entity_kind == "character":
+        denoise = 0.56
+        neg = (
+            "stone statue, grey rock skin, plastic rubber, smooth cgi, cartoon, modern 3d render, "
+            "human face, invented armour, extra characters, blurry, text, watermark"
+        )
+        flux_prompt = (
+            f"Restore and sharpen the physical 1982 practical sculpted foam-latex puppet in this crop at 35mm Blu-ray quality, "
+            f"strictly matching the weathered skin, beak, eye, and organic costume materials of the canonical reference images. "
+            f"{region.prompt}. Keep the exact silhouette, head angle, and dark shadowed background unchanged."
+        )
+    elif "flame" in region.region_id.lower() or "brazier" in region.region_id.lower():
+        denoise = 0.30
+        neg = (
+            "face, person, man, human, portrait, eyes, nose, mouth, creature, puppet, animal, "
+            "statue, stone, solid rock, text, watermark"
+        )
+        flux_prompt = (
+            f"Sharpen ONLY the real flickering orange-yellow fire flame in the dark stone brazier to 1982 35mm film clarity. "
+            f"{region.prompt}. Strictly pure translucent firelight and dark smoke with zero faces, people, or objects."
+        )
+    elif "pole" in region.region_id.lower():
+        denoise = 0.34
+        neg = (
+            "face, person, human, hand, goblin, creature, puppet, extra objects, modern metal, text, watermark"
+        )
+        flux_prompt = (
+            f"Sharpen ONLY the dark carved wooden carrying pole and hanging antique gold fabric tassels against the dark shadow "
+            f"to 1982 35mm film quality. {region.prompt}. Zero faces, hands, or extra figures."
+        )
+    else:
+        denoise = 0.46
+        neg = (
+            "bed headboard, brass furniture, creature face, human face, puppet head, solid stone block, "
+            "modern cgi, smooth plastic, extra characters, text, watermark"
+        )
+        flux_prompt = (
+            f"Restore and sharpen ONLY the ornate 1982 studio funeral bier woodwork, tarnished antique bronze scrollwork, "
+            f"and open filigree side railing to 35mm Blu-ray quality while keeping EVERY contour, curve, and open dark cutout "
+            f"in the exact position shown. {region.prompt}."
+        )
+
+    input_dir = comfyui_dir / "input"
+    comfy_out_dir = comfyui_dir / "output"
+    input_dir.mkdir(parents=True, exist_ok=True)
+
+    staged_base = f"s07_{region.region_id}_base.png"
+    cv2.imwrite(str(input_dir / staged_base), clean_patch)
+
+    staged_refs: list[str] = []
+    consumed_inputs: list[dict[str, str]] = [
+        {"path": str(patch_anchor_png.resolve()), "sha256": compute_sha256(patch_anchor_png)}
+    ]
+    for r_idx, rp in enumerate(ref_paths[:3]):
+        im_r = cv2.imread(str(rp))
+        if im_r is None:
+            continue
+        rname = f"s07_{region.region_id}_ref{r_idx}.png"
+        cv2.imwrite(str(input_dir / rname), im_r)
+        staged_refs.append(rname)
+        consumed_inputs.append({"path": str(rp.resolve()), "sha256": compute_sha256(rp)})
+
+    wf = _build_flux2_img2img_region_workflow(
+        unet_name="flux-2-klein-base-4b-fp8.safetensors",
+        clip_name="qwen_3_4b_fp8_mixed.safetensors",
+        vae_name="full_encoder_small_decoder.safetensors",
+        base_patch_name=staged_base,
+        reference_image_names=staged_refs,
+        positive_prompt=flux_prompt,
+        negative_prompt=neg,
+        width=gen_w,
+        height=gen_h,
+        steps=steps,
+        denoise=denoise,
+        cfg=4.0,
+        seed=seed,
+        filename_prefix=f"s07_{region.region_id}_{seed}",
+    )
+    wf_path = reg_dir / "flux2_region_workflow.json"
+    wf_path.write_text(json.dumps(wf, indent=2), encoding="utf-8")
 
     flux_out_png = reg_dir / "flux2_region_raw.png"
-    wf_path = reg_dir / "flux2_region_workflow.json"
-
-    s1_cfg = Stage1Config(
-        target_frame_path=patch_anchor_png,
-        reference_manifest_path=output_dir / "dummy_ref_manifest.json",
-        master_comparison_frame_path=ref_paths[0],
-        output_dir=reg_dir,
-        output_width=pw,
-        output_height=ph,
-        gen_width=gen_w,
-        gen_height=gen_h,
-        comfyui_dir=comfyui_dir,
-        comfyui_url=comfyui_url,
-    )
+    peak_vram = 0.0
     client = ComfyUILocalClient(comfyui_dir=comfyui_dir, base_url=comfyui_url, lowvram=True)
     try:
         client.ensure_running(output_dir / "comfyui_smoke07.log")
-        flux_prompt = (
-            f"Reconstruct ONLY the subject shown in image 1 at razor-sharp 1982 35mm Blu-ray film quality, "
-            f"strictly matching the exact physical puppet face, skin colour, feathers, brocade costume, "
-            f"and material textures of images 2, 3, and 4. {region.prompt}. "
-            f"Preserve the exact pose, silhouette, cutouts, and position of image 1. "
-            f"NEVER turn organic puppets into grey stone statues, NEVER invent extra armour or background characters, "
-            f"and preserve authentic warm 1982 practical puppetry colours and 35mm Eastman film grain."
-        )
-        exec_meta = _run_flux2_comfy_pass(
-            client=client,
-            mode=f"s07_{region.region_id}",
-            ref_paths=[patch_anchor_png, *ref_paths[:3]],
-            positive_prompt=flux_prompt,
-            out_png=flux_out_png,
-            workflow_save_path=wf_path,
-            cfg=s1_cfg,
-            steps=steps,
-            seed=seed,
-        )
+        resp = requests.post(f"{client.base_url}/prompt", json={"prompt": wf}, timeout=30)
+        if resp.status_code != 200:
+            raise RuntimeError(f"ComfyUI rejected FLUX.2 img2img region ({resp.status_code}): {resp.text}")
+        prompt_id = resp.json()["prompt_id"]
+        peak_vram = _query_gpu_vram_mb()
+        deadline = time.perf_counter() + 900.0
+        entry: dict[str, Any] | None = None
+        while time.perf_counter() < deadline:
+            peak_vram = max(peak_vram, _query_gpu_vram_mb())
+            hr = requests.get(f"{client.base_url}/history/{prompt_id}", timeout=15)
+            if hr.status_code == 200:
+                hj = hr.json()
+                if prompt_id in hj:
+                    entry = hj[prompt_id]
+                    st = entry.get("status", {})
+                    if st.get("status_str") == "error":
+                        raise RuntimeError(f"ComfyUI FLUX.2 img2img error ({region.region_id}): {st}")
+                    if st.get("completed", False) or entry.get("outputs"):
+                        break
+            time.sleep(2.0)
+        if entry is None:
+            raise TimeoutError(f"ComfyUI FLUX.2 img2img timed out on {region.region_id}")
+        imgs = entry.get("outputs", {}).get("103", {}).get("images", [])
+        if not imgs:
+            raise RuntimeError(f"No output image from ComfyUI for {region.region_id}: {entry.get('outputs')}")
+        it = imgs[0]
+        src_gen = (comfy_out_dir / it.get("subfolder", "") / it["filename"]) if it.get("subfolder") else (comfy_out_dir / it["filename"])
+        gen_patch = cv2.imread(str(src_gen))
+        if gen_patch is None:
+            raise RuntimeError(f"Failed reading ComfyUI output {src_gen}")
+        cv2.imwrite(str(flux_out_png), gen_patch)
+        client.free_vram()
     finally:
         client.close()
 
-    gen_patch = cv2.imread(str(flux_out_png))
-    if gen_patch is None:
-        raise RuntimeError(f"FLUX.2 region output missing: {flux_out_png}")
     gen_patch = cv2.resize(gen_patch, (pw, ph), interpolation=cv2.INTER_LANCZOS4)
 
     # Soft feather strictly INSIDE mask_u8 (outside mask_u8 alpha is EXACTLY 0.0 -> 0 pixel diff!)
     mask_patch = mask_u8[y1:y2, x1:x2]
     dist = cv2.distanceTransform((mask_patch > 0).astype(np.uint8), cv2.DIST_L2, 5)
-    feather = np.clip(dist / 12.0, 0.0, 1.0).astype(np.float32)
+    feather = np.clip(dist / 16.0, 0.0, 1.0).astype(np.float32)
     feather[mask_patch == 0] = 0.0
     alpha3 = feather[:, :, None]
 
@@ -179,8 +358,16 @@ def _live_flux2_masked_region_pass(
 
     out_full = src_bgr.copy()
     out_full[y1:y2, x1:x2] = blended_patch
-    # Guarantee bit-exact preservation outside mask_u8
     out_full[mask_u8 == 0] = src_bgr[mask_u8 == 0]
+    exec_meta = {
+        "backend": "comfyui_flux2_klein_4b_img2img_masked",
+        "denoise": denoise,
+        "steps": steps,
+        "peak_vram_mb": round(peak_vram, 2),
+        "runtime_seconds": round(time.perf_counter() - t0, 3),
+        "workflow_path": str(wf_path.resolve()),
+        "consumed_inputs": consumed_inputs,
+    }
     return out_full, exec_meta
 
 
