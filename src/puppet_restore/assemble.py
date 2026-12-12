@@ -31,6 +31,8 @@ class AssemblyConfig:
     comparison_paths: list[Path] = field(default_factory=list)
     restoration_report_path: Path | None = None
     reconstruction_report_path: Path | None = None
+    archive_report_path: Path | None = None
+    shot_catalogue_path: Path | None = None
     target_fps: int = 24
     expected_a_seconds: float = 60.0
     expected_b_seconds: float = 60.0
@@ -150,6 +152,14 @@ def assemble_two_minute_preview(cfg: AssemblyConfig) -> dict[str, Any]:
     reconstruction_report: dict[str, Any] | None = None
     if cfg.reconstruction_report_path and cfg.reconstruction_report_path.exists():
         reconstruction_report = json.loads(cfg.reconstruction_report_path.read_text(encoding="utf-8"))
+
+    archive_report: dict[str, Any] | None = None
+    if cfg.archive_report_path and cfg.archive_report_path.exists():
+        archive_report = json.loads(cfg.archive_report_path.read_text(encoding="utf-8"))
+
+    shot_catalogue: dict[str, Any] | None = None
+    if cfg.shot_catalogue_path and cfg.shot_catalogue_path.exists():
+        shot_catalogue = json.loads(cfg.shot_catalogue_path.read_text(encoding="utf-8"))
 
     separate_comparisons = [
         {
@@ -279,6 +289,34 @@ def assemble_two_minute_preview(cfg: AssemblyConfig) -> dict[str, Any]:
             },
         },
         "separate_comparisons": separate_comparisons,
+        "source_provenance_notes": {
+            role: {
+                "provenance_status": meta.get("provenance_status", "unspecified"),
+                "source_role": meta.get("source_role", role),
+            }
+            for role, meta in manifest.sources.items()
+        },
+        "archive_validation": (
+            {
+                "archive_url": archive_report.get("archive_url"),
+                "checksums_valid": archive_report.get("checksums_valid"),
+                "checks": archive_report.get("checks"),
+                "provenance": archive_report.get("provenance"),
+            }
+            if archive_report
+            else None
+        ),
+        "shot_catalogue_summary": (
+            {
+                "path": str(cfg.shot_catalogue_path.resolve()) if cfg.shot_catalogue_path else None,
+                "summary": shot_catalogue.get("summary"),
+                "script_source_integrity": shot_catalogue.get("script_source_integrity"),
+                "source_hierarchy": shot_catalogue.get("source_hierarchy"),
+                "script_overrides_workprint": shot_catalogue.get("script_overrides_workprint"),
+            }
+            if shot_catalogue
+            else None
+        ),
         "smk_checks": smk_checks,
         "human_visual_approval_required": True,
         "runtime_seconds": round(time.perf_counter() - t0, 3),
@@ -327,11 +365,32 @@ def assemble_two_minute_preview(cfg: AssemblyConfig) -> dict[str, Any]:
             "",
             "## Next Step",
             "",
-            ("Review the 120-second combined preview and separate before/after comparisons visually. "
-            "No broader roadmap or full-film work will proceed until explicit user approval."),
+            (
+                "Review the 120-second combined preview and separate before/after comparisons visually. "
+                "No broader roadmap or full-film work will proceed until explicit user approval."
+            ),
             "",
         ]
     )
+    if archive_report or shot_catalogue:
+        lines.extend(["## Multi-Source Provenance & Script Catalogue", ""])
+        for role, meta in manifest.sources.items():
+            status = meta.get("provenance_status", "unspecified")
+            lines.append(f"- `{role}`: provenance status = `{status}`")
+        if archive_report:
+            lines.append(
+                f"- **Internet Archive primary workprint verification:** checksums_valid=`{archive_report.get('checksums_valid')}` ({archive_report.get('archive_url')})"
+            )
+        if shot_catalogue:
+            csum = shot_catalogue.get("summary", {})
+            lines.append(
+                f"- **Structured shot catalogue:** {csum.get('catalogue_shots_count')} smoke-scope entries "
+                f"({csum.get('matched_shots')} matched, {csum.get('unmatched_shots')} explicitly unmatched, "
+                f"{csum.get('uncertain_ocr_shots')} OCR-uncertain flagged, "
+                f"{csum.get('discrepancy_shots')} with cross-source discrepancies); "
+                f"script_overrides_workprint=`{shot_catalogue.get('script_overrides_workprint')}`."
+            )
+        lines.append("")
     review_report_path.write_text("\n".join(lines), encoding="utf-8")
 
     return {

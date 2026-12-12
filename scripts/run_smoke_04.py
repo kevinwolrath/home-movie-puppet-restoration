@@ -20,6 +20,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--comparisons", type=Path, nargs="*", default=[])
     parser.add_argument("--restoration-report", type=Path, default=None)
     parser.add_argument("--reconstruction-report", type=Path, default=None)
+    parser.add_argument("--archive-report", type=Path, default=None)
+    parser.add_argument("--shot-catalogue", type=Path, default=None)
     return parser.parse_args()
 
 
@@ -36,6 +38,8 @@ def main() -> None:
         comparison_paths=list(args.comparisons),
         restoration_report_path=args.restoration_report,
         reconstruction_report_path=args.reconstruction_report,
+        archive_report_path=args.archive_report,
+        shot_catalogue_path=args.shot_catalogue,
         target_fps=target_fps,
         expected_a_seconds=manifest.sequence_a.duration_seconds,
         expected_b_seconds=manifest.sequence_b.duration_seconds,
