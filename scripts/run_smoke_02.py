@@ -19,7 +19,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--weights", type=Path, required=True)
     parser.add_argument("--target-width", type=int, default=1920)
     parser.add_argument("--target-height", type=int, default=1080)
-    parser.add_argument("--pre-upscale-width", type=int, default=960)
+    parser.add_argument("--pre-upscale-width", type=int, default=640)
+    parser.add_argument("--tile-size", type=int, default=640)
     parser.add_argument("--color-strength", type=float, default=0.72)
     parser.add_argument("--dehaze-strength", type=float, default=0.55)
     parser.add_argument("--disable-color", action="store_true")
@@ -48,6 +49,7 @@ def main() -> None:
         upscale_backend="spandrel",
         upscale_weights_path=args.weights,
         pre_upscale_width=args.pre_upscale_width,
+        tile_size=args.tile_size,
     )
     report = run_restoration_pipeline(cfg)
     hash_check = verify_source_hashes(manifest.sources)

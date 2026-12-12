@@ -106,6 +106,8 @@ class SpandrelTileUpscaler:
         self.use_cuda = bool(prefer_cuda and torch.cuda.is_available())
         self.device = torch.device("cuda" if self.use_cuda else "cpu")
         self.use_half = self.use_cuda
+        if self.use_cuda:
+            torch.backends.cudnn.benchmark = True
 
         descriptor = spandrel.ModelLoader(device=self.device).load_from_file(str(self.weights_path))
         self.scale = int(getattr(descriptor, "scale", 4))
