@@ -30,3 +30,6 @@ Use subprocess argument arrays, not shell strings. Capture ffmpeg/ffprobe versio
 
 ## Operational constraints
 Windows 11, 8 GB NVIDIA VRAM; CPU-only Phase 1. Future worker architecture has named backends (local-cpu, local-gpu, remote-gpu), explicit budgets and shutdown controls. Do not require cloud services for Phase 1. Use fixture generator scripts to avoid storing synthetic binary films in Git.
+
+## Current reconstruction direction — issue #18
+For explicitly authorized reconstruction of existing footage, supersede generated-endpoint motion interpolation with source-frame-guided appearance transfer. Retain earlier implementations as baselines. Exact master matches first; conventional/SeedVR2 restoration floor; registered Nano Banana exemplars and layered EbSynth-class patch synthesis; dense source-conditioned VACE for difficult regions if supported. Source geometry, visibility and timing remain authoritative. No method is approved until measured on actual footage. Independent calibrated QC and bounded autonomous iteration are mandatory under AGENTS.md. Start with the five-second wide chamber benchmark, then automatically expand to the 30-second funeral sequence if gates support it. Phase 1 non-generative constraints remain intact; no new uploads or costs without approval.
