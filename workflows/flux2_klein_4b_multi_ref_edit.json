@@ -1,0 +1,174 @@
+{
+  "_meta": {
+    "description": "Reusable 8 GB VRAM ComfyUI API workflow template for FLUX.2 Klein 4B FP8 multi-reference scene reconstruction using chained ReferenceLatent nodes.",
+    "license_notes": "FLUX.2-klein-base-4b-fp8 and Qwen3-4B are Apache 2.0 open weights; run locally only."
+  },
+  "1": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "flux-2-klein-base-4b-fp8.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "2": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen_3_4b_fp8_mixed.safetensors",
+      "type": "flux2",
+      "device": "default"
+    }
+  },
+  "3": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "full_encoder_small_decoder.safetensors"
+    }
+  },
+  "4": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": ["2", 0],
+      "text": "POSITIVE_PROMPT_PLACEHOLDER"
+    }
+  },
+  "5": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": ["2", 0],
+      "text": ""
+    }
+  },
+  "6": {
+    "class_type": "EmptyFlux2LatentImage",
+    "inputs": {
+      "width": 1536,
+      "height": 640,
+      "batch_size": 1
+    }
+  },
+  "7": {
+    "class_type": "Flux2Scheduler",
+    "inputs": {
+      "steps": 28,
+      "width": 1536,
+      "height": 640
+    }
+  },
+  "8": {
+    "class_type": "KSamplerSelect",
+    "inputs": {
+      "sampler_name": "euler"
+    }
+  },
+  "9": {
+    "class_type": "RandomNoise",
+    "inputs": {
+      "noise_seed": 20260501
+    }
+  },
+  "20": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "REFERENCE_STRUCTURE.png"
+    }
+  },
+  "21": {
+    "class_type": "ImageScaleToTotalPixels",
+    "inputs": {
+      "image": ["20", 0],
+      "upscale_method": "lanczos",
+      "megapixels": 1.0,
+      "resolution_steps": 16
+    }
+  },
+  "22": {
+    "class_type": "VAEEncode",
+    "inputs": {
+      "pixels": ["21", 0],
+      "vae": ["3", 0]
+    }
+  },
+  "23": {
+    "class_type": "ReferenceLatent",
+    "inputs": {
+      "conditioning": ["4", 0],
+      "latent": ["22", 0]
+    }
+  },
+  "24": {
+    "class_type": "ReferenceLatent",
+    "inputs": {
+      "conditioning": ["5", 0],
+      "latent": ["22", 0]
+    }
+  },
+  "25": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "REFERENCE_MASTER_CHARACTER.png"
+    }
+  },
+  "26": {
+    "class_type": "ImageScaleToTotalPixels",
+    "inputs": {
+      "image": ["25", 0],
+      "upscale_method": "lanczos",
+      "megapixels": 1.0,
+      "resolution_steps": 16
+    }
+  },
+  "27": {
+    "class_type": "VAEEncode",
+    "inputs": {
+      "pixels": ["26", 0],
+      "vae": ["3", 0]
+    }
+  },
+  "28": {
+    "class_type": "ReferenceLatent",
+    "inputs": {
+      "conditioning": ["23", 0],
+      "latent": ["27", 0]
+    }
+  },
+  "29": {
+    "class_type": "ReferenceLatent",
+    "inputs": {
+      "conditioning": ["24", 0],
+      "latent": ["27", 0]
+    }
+  },
+  "100": {
+    "class_type": "CFGGuider",
+    "inputs": {
+      "model": ["1", 0],
+      "positive": ["28", 0],
+      "negative": ["29", 0],
+      "cfg": 4.5
+    }
+  },
+  "101": {
+    "class_type": "SamplerCustomAdvanced",
+    "inputs": {
+      "noise": ["9", 0],
+      "guider": ["100", 0],
+      "sampler": ["8", 0],
+      "sigmas": ["7", 0],
+      "latent_image": ["6", 0]
+    }
+  },
+  "102": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": ["101", 0],
+      "vae": ["3", 0]
+    }
+  },
+  "103": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": ["102", 0],
+      "filename_prefix": "smoke05_flux2"
+    }
+  }
+}
