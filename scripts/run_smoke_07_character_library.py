@@ -15,12 +15,16 @@ from puppet_restore.character_library import (
     CharacterInventoryEntry,
     HeldOutSample,
     PropEnvironmentEntry,
+    audit_character_catalogue,
     build_character_inventory,
     evaluate_identifier_on_held_out,
     extract_canonical_asset,
+    render_character_catalogue_overview,
     render_character_turnaround_sheet,
+    reproduce_and_compare_observed_crops,
     scan_master_shot_index,
     validate_asset_registry,
+    verify_sheets_match_manifest,
 )
 from puppet_restore.identity_reconstruct import (
     RegionAssignment,
@@ -33,14 +37,14 @@ from puppet_restore.media import compute_sha256, verify_source_hashes
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Smoke 07: canonical puppet asset library & still benchmark")
     parser.add_argument("--master", type=Path, required=True)
-    parser.add_argument("--directors-cut-30s", type=Path, required=True)
-    parser.add_argument("--failed-smoke06-30s", type=Path, required=True)
+    parser.add_argument("--directors-cut-30s", type=Path, default=None)
+    parser.add_argument("--failed-smoke06-30s", type=Path, default=None)
     parser.add_argument("--library-config", type=Path, required=True)
-    parser.add_argument("--benchmark-config", type=Path, required=True)
+    parser.add_argument("--benchmark-config", type=Path, default=None)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--manifests-dir", type=Path, required=True)
-    parser.add_argument("--comfyui-dir", type=Path, required=True)
-    parser.add_argument("--depth-model-dir", type=Path, required=True)
+    parser.add_argument("--comfyui-dir", type=Path, default=None)
+    parser.add_argument("--depth-model-dir", type=Path, default=None)
     parser.add_argument("--embedding-model-dir", type=Path, default=None)
     parser.add_argument("--sources-manifest", type=Path, default=None)
     parser.add_argument("--baseline-provenance", type=Path, default=None)
@@ -48,6 +52,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--smoke06-manifest", type=Path, default=None)
     parser.add_argument("--skip-shot-scan", action="store_true")
     parser.add_argument("--skip-still-benchmark", action="store_true")
+    parser.add_argument("--skip-proxy-benchmark", action="store_true")
+    parser.add_argument("--catalogue-only", action="store_true", help="Extract assets, run REQ-01..REQ-06 audit, render sheets and overview without reconstruction or proxy generation.")
+    parser.add_argument("--repro-sample-limit", type=int, default=16)
     return parser.parse_args()
 
 
@@ -80,7 +87,7 @@ def main() -> None:
 
     # 1. Full master shot index (Implementation Step 1)
     shot_index_path = args.manifests_dir / "smoke-07-master-shot-index.json"
-    if not args.skip_shot_scan and not shot_index_path.exists():
+    if not args.catalogue_only and not args.skip_shot_scan and not shot_index_path.exists():
         scan_master_shot_index(args.master, shot_index_path, sample_interval_seconds=2.0, cut_threshold=22.0)
 
     # 2. Build character inventory, prop/env catalogue, and extract observed master assets (REQ-01..04)
@@ -106,13 +113,15 @@ def main() -> None:
             costume_variant=spec.get("costume_variant", "default"),
             notes=spec.get("notes", ""),
             asset_id=spec.get("asset_id"),
+            target_subject_box=spec.get("target_subject_box"),
+            contains_other_characters=bool(spec.get("contains_other_characters", False)),
         )
         extracted_assets.append(rec)
 
-    # 3. Benchmark 3D textured proxy on ONE principal character (Implementation Step 2)
+    # 3. Benchmark 3D textured proxy on ONE principal character (skipped in --catalogue-only / --skip-proxy-benchmark)
     proxy_bench_report: dict[str, Any] | None = None
     proxy_asset_id = lib_cfg.get("proxy_benchmark_asset_id")
-    if proxy_asset_id:
+    if not args.catalogue_only and not args.skip_proxy_benchmark and proxy_asset_id and args.depth_model_dir is not None:
         obs_match = [a for a in extracted_assets if a.asset_id == proxy_asset_id]
         if obs_match:
             proxy_bench_report = build_depth_textured_proxy_benchmark(
@@ -127,32 +136,58 @@ def main() -> None:
                 json.dumps(proxy_bench_report, indent=2), encoding="utf-8"
             )
 
-    # 4. Validate registry, coverage, and render turnaround/contact sheets (REQ-02..04)
+    # 4. Validate registry, run REQ-01..REQ-04 audit, reproduce sample crops, and render turnaround sheets + overview (REQ-01..05)
     validation = validate_asset_registry(inventory_entries, props_envs, extracted_assets)
+    catalogue_audit = audit_character_catalogue(inventory_entries, props_envs, extracted_assets)
+    crop_repro = reproduce_and_compare_observed_crops(
+        extracted_assets,
+        sample_limit=args.repro_sample_limit if args.repro_sample_limit > 0 else None,
+    )
+
     sheets_dir = args.output_dir / "turnaround_sheets"
     sheet_paths: dict[str, str] = {}
+    sheet_metadata: dict[str, dict[str, Any]] = {}
     for ch in inventory_entries:
         has_obs = any(a.entity_id == ch.character_id for a in extracted_assets)
-        if ch.role == "principal" or has_obs:
-            p = render_character_turnaround_sheet(
+        if ch.role == "principal" or has_obs or ch.coverage_status == "unresolved":
+            p, meta = render_character_turnaround_sheet(
                 entity_id=ch.character_id,
                 display_name=ch.display_name,
                 required_views=list(ALL_PRINCIPAL_REQUIRED_VIEWS) if ch.role == "principal" else ["front", "three_quarter", "costume"],
                 unavailable_views=ch.unavailable_views,
+                missing_view_statuses=ch.missing_view_statuses,
+                identity_review_state=ch.identity_review_state,
                 assets=extracted_assets,
                 out_png=sheets_dir / f"{ch.character_id}_sheet.png",
+                return_metadata=True,
             )
             sheet_paths[ch.character_id] = str(p.resolve())
+            sheet_metadata[ch.character_id] = meta
     for pe in props_envs:
-        p = render_character_turnaround_sheet(
+        p, meta = render_character_turnaround_sheet(
             entity_id=pe.entity_id,
             display_name=pe.display_name,
             required_views=pe.required_views,
             unavailable_views=pe.unavailable_views,
             assets=extracted_assets,
             out_png=sheets_dir / f"{pe.entity_id}_sheet.png",
+            return_metadata=True,
         )
         sheet_paths[pe.entity_id] = str(p.resolve())
+        sheet_metadata[pe.entity_id] = meta
+
+    overview_png, overview_meta = render_character_catalogue_overview(
+        inventory=inventory_entries,
+        assets=extracted_assets,
+        out_png=sheets_dir / "character_catalogue_overview.png",
+        return_metadata=True,
+    )
+    sheet_agreement = verify_sheets_match_manifest(
+        inventory=inventory_entries,
+        assets=extracted_assets,
+        sheet_metadata=sheet_metadata,
+        overview_metadata=overview_meta,
+    )
 
     # 5. Held-out identification evaluation & confusion matrix (REQ-05)
     id_index = CanonicalIdentityIndex.from_assets(extracted_assets, embedding_model_dir=args.embedding_model_dir)
@@ -183,16 +218,21 @@ def main() -> None:
             json.dumps(held_out_eval, indent=2), encoding="utf-8"
         )
 
-    # Save machine-readable asset registry + coverage report
+    # Save machine-readable asset registry + coverage & audit report
     registry_path = args.manifests_dir / "smoke-07-asset-registry.json"
     registry_payload: dict[str, Any] = {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "inventory_path": str(inv_path.resolve()),
         "shot_index_path": str(shot_index_path.resolve()) if shot_index_path.exists() else None,
         "props_and_environments": [asdict(pe) for pe in props_envs],
         "assets": [asdict(a) for a in extracted_assets],
         "validation": validation,
+        "catalogue_audit": catalogue_audit,
+        "crop_reproduction": crop_repro,
         "turnaround_sheets": sheet_paths,
+        "turnaround_sheet_metadata": sheet_metadata,
+        "catalogue_overview": overview_meta,
+        "sheet_manifest_agreement": sheet_agreement,
         "held_out_identification": held_out_eval,
         "proxy_3d_benchmark": proxy_bench_report,
     }
@@ -200,7 +240,9 @@ def main() -> None:
 
     # 6. Execute 00:12:08 still benchmark (REQ-06..09)
     bench_result: dict[str, Any] | None = None
-    if not args.skip_still_benchmark:
+    if not args.catalogue_only and not args.skip_still_benchmark:
+        if args.benchmark_config is None or args.directors_cut_30s is None or args.failed_smoke06_30s is None or args.comfyui_dir is None:
+            raise ValueError("Still benchmark requires --benchmark-config, --directors-cut-30s, --failed-smoke06-30s, and --comfyui-dir")
         bcfg = json.loads(args.benchmark_config.read_text(encoding="utf-8"))
         assignments = [
             RegionAssignment(
@@ -253,8 +295,13 @@ def main() -> None:
         json.dumps(
             {
                 "inventory_total_characters": inv_payload["total_characters"],
+                "review_state_counts": inv_payload["review_state_counts"],
                 "unresolved_characters": inv_payload["unresolved_character_ids"],
                 "registry_valid": validation["valid"],
+                "catalogue_audit_valid": catalogue_audit["valid"],
+                "crop_reproduction_matched": crop_repro["all_matched"],
+                "sheet_manifest_agreement_valid": sheet_agreement["valid"],
+                "catalogue_overview_path": str(overview_png.resolve()),
                 "total_assets": validation["total_assets"],
                 "authoritative_assets": validation["authoritative_asset_count"],
                 "synthetic_unapproved": validation["synthetic_unapproved_ids"],
