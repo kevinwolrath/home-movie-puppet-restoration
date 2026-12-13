@@ -14,6 +14,7 @@
 - **Match**: image fingerprints + local features + temporal sequences, candidate ranking, partial overlap/time warping, confidence and review classifications. Avoid treating same character/set as same take.
 - **Timeline**: generate a versioned JSON reconstruction plan and a non-destructive preview retaining workprint audio; OTIO export later.
 - **Review**: local browser application with paired playback, timestamps, frame stepping, accept/reject/replace and durable overrides.
+- **Reusable Reference-Sheet Packing & Hybrid Reconstruction**: deterministic, model-independent CPU tooling (`src/puppet_restore/reference_sheet_packer.py`, `scripts/pack_reference_sheets.py`) that packs audited observed master assets into aspect-preserving reference sheets and letterboxes/un-letterboxes widescreen frames with exact padding coordinates. Supports the emerging hybrid pipeline (`master asset library → packed reference sheets → cloud keyframe reconstruction → local motion-guided temporal propagation → original audio → final assembly`) alongside the retained local Smoke 09 benchmarks (TAPE, SeedVR2, EbSynth-style propagation, VACE) without automatic cloud uploads or automatic generation. See [hybrid-reconstruction-strategy.md](hybrid-reconstruction-strategy.md).
 - **Restoration and generation (future)**: optional isolated local/remote workers, never invoked automatically.
 
 ## Suggested data layout

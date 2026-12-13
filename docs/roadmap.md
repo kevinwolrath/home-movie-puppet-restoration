@@ -15,6 +15,9 @@ Noise reduction, deinterlacing, colour match/colourisation, audio cleanup, upsca
 ## Milestone C: missing footage (not authorised yet)
 Storyboard candidate classification, reference asset indexing, local ComfyUI-compatible GPU jobs, manually approved outputs and provenance. Optimize for 8 GB VRAM, permit opt-in remote GPUs with spending limits.
 
+### Emerging hybrid reconstruction track (preserved alongside Smoke 09 benchmarks)
+Combining audited master asset libraries, deterministic model-independent packed reference sheets (`src/puppet_restore/reference_sheet_packer.py`), opt-in cloud keyframe reconstruction (Cloud Exp 01 visually approved as leading keyframe candidate; Cloud Exp 02 temporal consistency evaluated), and local motion-guided temporal propagation (retaining Smoke 09 TAPE/SeedVR2/EbSynth/VACE benchmarks) with authoritative original workprint audio. See [hybrid-reconstruction-strategy.md](hybrid-reconstruction-strategy.md).
+
 ## Milestone D: finishing
 Editorial review, colour consistency, film grain match, soundtrack mastering and final export.
 

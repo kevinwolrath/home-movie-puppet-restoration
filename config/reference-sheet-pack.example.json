@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "description": "Model-independent example specification for deterministic reference-sheet packing. Replace placeholder paths with project-local observed master assets under gitignored projects/.",
+  "sheets": [
+    {
+      "output_filename": "slot2_character_reference_sheet.png",
+      "canvas_size": [2400, 1600],
+      "layout": "priority_top_two",
+      "banner_text": "CHARACTER REFERENCE CATALOGUE ONLY — APPEARANCE REF ONLY, NOT COMPOSITION",
+      "panels": [
+        { "label": "PRIMARY HEAD PROFILE", "path": "projects/<project-id>/assets/character_left_profile.png" },
+        { "label": "COMPLETE COSTUME & ROBES", "path": "projects/<project-id>/assets/character_costume.png" },
+        { "label": "DETAIL: HEADDRESS SPIRE", "path": "projects/<project-id>/assets/character_spire.png" },
+        { "label": "DETAIL: COLLAR & FABRIC", "path": "projects/<project-id>/assets/character_material.png" },
+        { "label": "DETAIL: ORNAMENTS", "path": "projects/<project-id>/assets/character_accessories.png" }
+      ]
+    },
+    {
+      "output_filename": "slot3_props_environment_sheet.png",
+      "canvas_size": [2400, 1440],
+      "layout": "grid_2x2",
+      "banner_text": "PROPS & ENVIRONMENT REFERENCE CATALOGUE ONLY — MATERIALS & ARCHITECTURE REF ONLY, NOT COMPOSITION",
+      "panels": [
+        { "label": "PROP CONTEXT & MATERIAL PALETTE", "path": "projects/<project-id>/assets/prop_wide.png" },
+        { "label": "DECORATIVE TRIM DETAIL", "path": "projects/<project-id>/assets/prop_trim.png" },
+        { "label": "PRACTICAL STUDIO FIRE", "path": "projects/<project-id>/assets/prop_brazier.png" },
+        { "label": "CARVED-STONE CORRIDOR ARCHITECTURE", "path": "projects/<project-id>/assets/env_corridor.png" }
+      ]
+    }
+  ]
+}
