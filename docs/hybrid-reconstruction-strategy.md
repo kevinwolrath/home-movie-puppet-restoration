@@ -32,7 +32,24 @@ Original master asset library (audited, SHA-256-verified observed crops)
 
 - Packing module & CLI: [reference_sheet_packer.py](../src/puppet_restore/reference_sheet_packer.py), [pack_reference_sheets.py](../scripts/pack_reference_sheets.py), [reference-sheet-pack.example.json](../config/reference-sheet-pack.example.json)
 - 30-second hybrid reconstruction & CPU propagation engine: [hybrid_reconstruct_30s.py](../src/puppet_restore/hybrid_reconstruct_30s.py), [assemble_hybrid_30s.py](../scripts/assemble_hybrid_30s.py)
-- Frozen CPU tests: [test_reference_sheet_packer.py](../tests/test_reference_sheet_packer.py), [test_hybrid_reconstruct_30s.py](../tests/test_hybrid_reconstruct_30s.py)
+- Frozen CPU tests: [test_reference_sheet_packer.py](../tests/test_reference_sheet_packer.py), [test_hybrid_reconstruct_30s.py](../tests/test_hybrid_reconstruct_30s.py), [test_ebsynth_motion_propagator.py](../tests/test_ebsynth_motion_propagator.py)
+- Source-performance-driven CPU EbSynth-style PatchMatch engine & 5s benchmark CLI: [ebsynth_propagator.py](../src/puppet_restore/ebsynth_propagator.py), [run_ebsynth_5s_benchmark.py](../scripts/run_ebsynth_5s_benchmark.py)
+
+### Cloud Experiment 05 — Shot 04 Wide Chamber 5-Second Motion-Fidelity Benchmark (`24.0s – 29.0s`, `f=576..695`)
+
+- **Rejection of `v2` endpoint morphing:** Frame-by-frame motion auditing of `v2` on Shot 04 (`24.0s–29.0s`) proved that endpoint-to-endpoint keyframe morphing (`u(t) * F_{k0->k1}`) + `static_background_lock` discarded `60–94%` of real movement on the rear pallbearers (`ratio=0.20`, `cos=+0.21`), trailing Ornamentalist (`ratio=0.07`, `cos=+0.47`), and left brazier flame (`ratio=0.06`, `cos=+0.24`), and caused the ceremonial stone bier pedestal to smear/vanish during disocclusion at `28.0–28.7s`.
+- **Source-performance-driven CPU EbSynth-style propagation (`ebsynth_propagator.py`):** Implements Jamriška et al. (SIGGRAPH 2019) multi-scale guided PatchMatch (CIELAB appearance + Sobel edge + sequential frame-to-frame workprint motion prior + temporal style coherence + `3×3` error-weighted patch voting + bidirectional patch-error fusion) driven directly by **every individual original workprint frame `T(t)`**, reusing the preserved Shot 04 Nano Banana keyframes (`f=560, 612, 666, 719`).
+- **Measured Motion-Fidelity Recovery (`24.0s–29.0s`, `120` frames @ `24 fps`):**
+  - `front_pallbearers`: `v2` (`ratio=0.85, cos=+0.53, corr=+0.90`) → **EbSynth (`ratio=0.92, cos=+0.85, corr=+0.99`)**
+  - `rear_pallbearers`: `v2` (`ratio=0.20, cos=+0.21, corr=+0.87`) → **EbSynth (`ratio=0.90, cos=+0.83, corr=+0.99`)**
+  - `trailing_attendant`: `v2` (`ratio=0.07, cos=+0.47, corr=+0.79`) → **EbSynth (`ratio=0.89, cos=+0.82, corr=+0.98`)**
+  - `brazier_left`: `v2` (`ratio=0.06, cos=+0.24, corr=+0.75`) → **EbSynth (`ratio=0.89, cos=+0.82, corr=+0.99`)**
+  - `static_bg_wall`: `v2` (`ratio=0.05, cos=+0.17, corr=+0.07`) → **EbSynth (`ratio=0.83, cos=+0.74, corr=+0.96`)** (faithfully tracks the real subtle camera movement around `28s`, while introducing mild `wall_d1=1.48` vs `0.10` background texture breathing from VHS grain that should be reviewed visually).
+- **GPU Reference-Conditioned V2V Note:** Local GPU remains reserved for another project, so no local CUDA inference (Wan2.1 VACE / SeedVR2 / MoCha) was run in this benchmark; those workflows remain prepared in Smoke 09 for side-by-side comparison once the RTX 4070 is free.
+- **Reusable 5-Second Wide-Shot Benchmark Command (CPU-only):**
+  ```powershell
+  .\.venv\Scripts\python.exe scripts\run_ebsynth_5s_benchmark.py --work-width 640 --pm-iters 4
+  ```
 
 ### 30-Second Funeral Sequence Execution Summary (`00:11:53 – 00:12:23`, `720` frames @ `24 fps`, `1920×808`)
 
