@@ -336,3 +336,84 @@ def test_build_three_panel_comparison_video_with_audio(tmp_path: Path) -> None:
     assert len(a_streams) == 1
     assert v_streams[0]["r_frame_rate"] == "24/1"
     assert int(v_streams[0]["nb_frames"]) == n
+
+
+def test_ebsynth_prevents_black_holes_in_stochastic_flames() -> None:
+    """Bright flickering flames rising into dark space must stay luminous (no dark stone cutouts/black holes)."""
+    w, h = 160, 96
+    workprint: list[np.ndarray] = []
+    keyframes: dict[int, np.ndarray] = {}
+    # Flame leaps dramatically upward in mid-frames (f=3..5) into space that was dark at endpoints f=0 & f=8
+    heights = [22, 26, 36, 48, 54, 46, 34, 26, 22]
+    for t, fh in enumerate(heights):
+        wp = np.full((h, w, 3), 14, dtype=np.uint8)
+        # Warm bright roaring flame tongue rising upward from y=76
+        pts = np.array([[68, 76], [92, 76], [85, 76 - fh // 2], [80, 76 - fh], [75, 76 - fh // 2]], dtype=np.int32)
+        cv2.fillPoly(wp, [pts], (95, 215, 255))
+        cv2.circle(wp, (80, 76 - fh // 2), 6, (180, 238, 255), -1)
+        workprint.append(wp)
+        if t in (0, 8):
+            keyframes[t] = wp.copy()
+
+    out_frames, _ = propagate_ebsynth_sequence(
+        workprint_frames=workprint,
+        keyframes=keyframes,
+        config=EbSynthConfig(
+            pyramid_scales=(0.5, 1.0),
+            patch_size=5,
+            pm_iters=3,
+            work_width=160,
+            preserve_workprint_flames=True,
+        ),
+    )
+
+    # At peak flame leap f=4, the upper flame core (y=36..56, x=75..85) must stay bright, NOT blackened!
+    peak_wp_luma = float(cv2.cvtColor(workprint[4][36:56, 75:85], cv2.COLOR_BGR2GRAY).mean())
+    peak_out_luma = float(cv2.cvtColor(out_frames[4][36:56, 75:85], cv2.COLOR_BGR2GRAY).mean())
+    assert peak_out_luma >= peak_wp_luma * 0.72, (
+        f"Upper flame collapsed/blackened at f=4: out_luma={peak_out_luma:.1f} vs wp={peak_wp_luma:.1f}"
+    )
+
+
+def test_practical_35mm_fire_zone_repairs_splice_bars_and_fade_in() -> None:
+    """Fire zone reconstructor must suppress horizontal VHS splice bars and preserve faded-in flames without wireframes."""
+    from puppet_restore.ebsynth_propagator import reconstruct_practical_35mm_fire_zone
+
+    w, h = 320, 240
+    wp_frames: list[np.ndarray] = []
+    cand_frames: list[np.ndarray] = []
+    fade_env = [0.75, 1.0, 1.0]
+    for i, g in enumerate(fade_env):
+        wp = np.full((h, w, 3), 16, dtype=np.uint8)
+        # Roaring fire core (>1200 px area) + smoky upper plume
+        cv2.ellipse(wp, (160, 145), (42, 55), 0, 0, 360, (130, 210, 250), -1)
+        cv2.ellipse(wp, (160, 155), (28, 36), 0, 0, 360, (215, 245, 255), -1)
+        # Dim smoky upper plume
+        cv2.ellipse(wp, (160, 75), (26, 26), 0, 0, 360, (68, 95, 125), -1)
+        if i == 1:
+            # Inject a 3px-tall dark horizontal VHS tape-splice bar straight across the bright fire core!
+            wp[144:147, 90:230] = (30, 40, 48)
+        wp = np.clip(wp.astype(np.float32) * g, 0, 255).astype(np.uint8)
+        wp_frames.append(wp)
+
+        # Corrupted candidate with a synthetic bright 1px wireframe contour on the smoky plume & grey blotch
+        cand = wp.copy()
+        cv2.circle(cand, (160, 75), 24, (240, 240, 240), 1)
+        cand_frames.append(cand)
+
+    rebuilt = reconstruct_practical_35mm_fire_zone(
+        cand_frames=cand_frames,
+        workprint_frames=wp_frames,
+        fade_envelope=fade_env,
+    )
+
+    # 1. Horizontal dark splice bar at y=145 in frame 1 must be repaired cleanly (not left dark!)
+    bar_luma = float(cv2.cvtColor(rebuilt[1][144:147, 135:185], cv2.COLOR_BGR2GRAY).mean())
+    above_luma = float(cv2.cvtColor(rebuilt[1][132:136, 135:185], cv2.COLOR_BGR2GRAY).mean())
+    assert bar_luma >= above_luma * 0.85, f"Horizontal splice bar not repaired: bar={bar_luma:.1f} vs above={above_luma:.1f}"
+
+    # 2. Faded-in frame 0 (gain=0.75, wp_max=191 < 205) must still be reconstructed (not skipped with wireframe!)
+    ring_diff = float(np.abs(rebuilt[0][50:100, 130:190].astype(np.float32) - cand_frames[0][50:100, 130:190].astype(np.float32)).max())
+    assert ring_diff > 20.0, f"Fade-in frame was skipped by fire reconstructor (max diff={ring_diff:.1f})"
+
+

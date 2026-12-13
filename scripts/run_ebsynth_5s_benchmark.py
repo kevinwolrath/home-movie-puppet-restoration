@@ -280,6 +280,8 @@ def main() -> None:
     )
     parser.add_argument("--work-width", type=int, default=640)
     parser.add_argument("--pm-iters", type=int, default=4)
+    parser.add_argument("--stabilize-static-architecture", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--temporal-consistency", type=float, default=0.28)
     args = parser.parse_args()
 
     t0 = time.perf_counter()
@@ -320,6 +322,8 @@ def main() -> None:
         pyramid_scales=(0.25, 0.5, 1.0),
         patch_size=5,
         pm_iters=args.pm_iters,
+        stabilize_static_architecture=bool(args.stabilize_static_architecture),
+        temporal_consistency_strength=float(args.temporal_consistency),
     )
     eb_frames, diag = propagate_ebsynth_sequence(
         workprint_frames=wp_ctx,

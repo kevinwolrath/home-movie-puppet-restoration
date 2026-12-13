@@ -51,6 +51,29 @@ Original master asset library (audited, SHA-256-verified observed crops)
   .\.venv\Scripts\python.exe scripts\run_ebsynth_5s_benchmark.py --work-width 640 --pm-iters 4
   ```
 
+### Cloud Experiment 06 — Autonomous Visual QC Engine & Source-Driven 30-Second Reconstruction (`cloud-exp-06-autonomous-30s`)
+
+- **Persistent Autonomous QC Protocol:** Added to [AGENTS.md](../AGENTS.md) and [CLAUDE.md](../CLAUDE.md), enforcing an autonomous `generate → multimodal inspect → calibrated QC → independent blind review → diagnose → fix` loop across all 14 mandatory reconstruction defects without stopping after intermediate experiments.
+- **Calibrated Automated QC Engine & Blind Reviewer:**
+  - Implemented [video_qc_engine.py](../src/puppet_restore/video_qc_engine.py), frozen tests [test_video_qc_engine.py](../tests/test_video_qc_engine.py), and CLI [run_video_qc.py](../scripts/run_video_qc.py) measuring all 9 required motion/fidelity dimensions plus motion-compensated (flow-warped) temporal flicker heatmaps, calibrated empirically against known-good 1982 master footage (`Shot 01 exact master`, `f=0..135`) and rejected `v2` baselines (`qc_calibration_and_shot04_round1.json`).
+  - Paired with independent blind `visual-qc-reviewer` subagent reviews on consecutive frame strips, alignment anaglyphs, high-res flame close-ups, and flow-warped flicker sheets (rejecting any regression even when another defect improved).
+- **Root-Cause Fixes Implemented in CPU EbSynth & 30-Second Runner ([ebsynth_propagator.py](../src/puppet_restore/ebsynth_propagator.py), [run_shot03_and_30s_ebsynth.py](../scripts/run_shot03_and_30s_ebsynth.py)):**
+  - **Shot 03 (`10.83s–21.04s`, `f=260..505`) — Independent Blind `APPROVE` (`S03-R10`, zero critical/major defects):**
+    - Discovered and eliminated `v2`'s `17.9%` horizontal scale mismatch (`ECC affine cc=0.99983`) between full-bleed `Cloud Exp 01/02` (`f=336, 360, 384`) and VHS-overscan `original-30s.mp4` + `f=296, 420..505`, bringing all 8 Shot 03 keyframes (including newly generated pixel-aligned `s03_f0296_aligned_238.png`) to sub-pixel spatial lock.
+    - Eliminated `10.8–14s` rigid gliding (`non_rigid_articulation_ratio: 0.083 → 0.862`, `parallax_ratio: 0.078 → 0.924`, `fg_mean_flow_cosine: 0.336 → 0.816`, `stationary_max_run: 8 → 0`) and `14–21s` costume deformation (`fg_mean_flow_cosine: 0.864`, `fg_mean_speed_corr: 0.961`, `non_rigid: 0.967`, `parallax: 0.969`, `fg_mean_edge_f1: 0.830`).
+    - Added empirically calibrated 1982 tungsten-gold `reconstruct_practical_35mm_fire_zone()` scoped strictly to the upper corridor fire visibility window (`f=272..419`, `max_seed_y_frac=0.62`, leaving `f=420..505` ornate pewter scrollwork and trailing `skekAyuk` razor-sharp) with fade-envelope normalization, connected-component upper smoke-plume hysteresis, volumetric smoke diffusion (`f=328–329`), and row-profile horizontal VHS tape-splice repair (`f=320–321`), plus smooth far-left carrying-pole tilt alignment (`f=270..335`).
+  - **Shot 04 (`21.08s–29.96s`, `f=506..719`) — Independent Blind `APPROVE` (`S04-R9`, zero critical/major defects):**
+    - Generated pixel-locked intermediate and tail Nano Banana keyframes (`s04_f0533`, `s04_f0586`, `s04_f0639`, `s04_f0692_r2`, `s04_f0719_r2`, achieving `(-0.09, -0.07) px` lock on far-right `skekEkt`), deterministically removed the invented front-pole scythe from `f=586` & `f=612` using exact locked-camera marble floor pixels, dropped `f=506` and premature-pedestal `f=666`, and anchored the smooth 7-tap Gaussian camera-tracked static Crystal Chamber plate on spotless `s04_f0639`.
+    - Eliminated `v2`'s 17-frame freezing (`stationary_max_run: 17 → 0`, `accel_excess_spikes: 0`), restored live 24fps brazier flames with 100% solid right brazier stand, clean open pink floor at `f=664..669`, exact static squat hourglass pedestal reveal at `f=690..719`, and surpassed 1982 master temporal consistency across the full shot (`24–29s`: `fg_cos=+0.846`, `fg_corr=0.989`, `flow_warped_photometric_err=0.740` vs master `1.129`, `temp_2nd_deriv=1.755` vs master `1.793`; full `21–30s`: `fg_cos=+0.842`, `fg_corr=0.984`, `flow_warped_photometric_err=0.755`, `temp_2nd_deriv=1.727`).
+- **Reusable Cloud Exp 06 CPU Commands:**
+  ```powershell
+  .\.venv\Scripts\python.exe scripts\run_shot03_and_30s_ebsynth.py --mode shot03 --work-width 640 --pm-iters 4
+  .\.venv\Scripts\python.exe scripts\run_shot03_and_30s_ebsynth.py --mode shot04 --work-width 640 --pm-iters 4
+  .\.venv\Scripts\python.exe scripts\run_shot03_and_30s_ebsynth.py --mode polish
+  .\.venv\Scripts\python.exe scripts\run_shot03_and_30s_ebsynth.py --mode shot03_polish
+  .\.venv\Scripts\python.exe scripts\run_shot03_and_30s_ebsynth.py --mode assemble30s
+  ```
+
 ### 30-Second Funeral Sequence Execution Summary (`00:11:53 – 00:12:23`, `720` frames @ `24 fps`, `1920×808`)
 
 - **Shot 01 (`f=0..179`, `exact_master_reuse`):** Exact 1080p master footage (`good-quality-master.mp4` starting at frame `17641`) with exact measured workprint fade-out over `f=136..179` (`0` cloud calls).
