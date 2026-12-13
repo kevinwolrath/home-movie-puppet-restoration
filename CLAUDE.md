@@ -10,10 +10,10 @@ Given a higher-quality master and a lower-quality earlier edit/workprint, preser
 2. Implement **one task at a time**. Read current repository code and tests before editing.
 3. Freeze deterministic acceptance assertions **before writing production code**. Do not weaken, remove or rewrite frozen tests to make implementation pass.
 4. Implement real behaviour. No TODO stand-ins, canned results, or mocking the functionality under test. Use generated synthetic video and audio test fixtures as real processing inputs.
-5. Run tests and relevant CLI integration checks; preserve execution logs and requirement-to-test mapping in the relevant PR.
-6. Keep changes tightly scoped. Preserve existing functionality; use small reviewable PRs. Never auto-merge without explicit user instruction.
+5. Run tests and relevant CLI integration checks; preserve execution logs and requirement-to-test mapping in the active issue and run manifests.
+6. Keep changes tightly scoped. Preserve existing functionality; commit meaningful checkpoints directly to main; no routine branches or PRs.
 7. Resolve routine design decisions autonomously; continue unaffected tasks when possible. Report only actionable blockers.
-8. On completion, provide a concise summary, test outcomes and PR link. Detailed evidence belongs in the PR, not the conversation.
+8. On completion, provide a concise summary, test outcomes and issue link. Detailed evidence belongs in the PR, not the conversation.
 
 ## Source integrity and privacy
 - Never alter original inputs; use read-only paths, explicit output directories and file hashing.
@@ -33,5 +33,5 @@ Given a higher-quality master and a lower-quality earlier edit/workprint, preser
 - Workprint audio is authoritative by default, including intentionally non-English dialogue.
 - Never trigger AI generation in Phase 1.
 
-## Required first action
-Implement only **tasks/001-media-ingestion.md**, beginning with the acceptance tests. Do not batch tasks 002–005 together.
+## Current operating policy
+Read AGENTS.md as the binding shared policy. Follow the active numbered issue, not the historical ingestion task. Issue #18 defines source-performance reconstruction and autonomous QC. Phase 1 remains non-generative; later explicitly authorized experiments may generate within their budgets.
