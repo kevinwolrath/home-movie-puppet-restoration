@@ -15,6 +15,9 @@ Noise reduction, deinterlacing, colour match/colourisation, audio cleanup, upsca
 ## Milestone C: missing footage (not authorised yet)
 Storyboard candidate classification, reference asset indexing, local ComfyUI-compatible GPU jobs, manually approved outputs and provenance. Optimize for 8 GB VRAM, permit opt-in remote GPUs with spending limits.
 
+### Research-led benchmark track (Smoke 09 / Issue #15)
+Following visual rejection of Smoke 08 (sharp pasted head over blurry costume/background), exclusive-footage reconstruction experiments evaluate four complementary methods side-by-side on the `727–729s` (`00:12:08` midpoint) funeral benchmark before scaling to longer intervals: TAPE reference restoration, SeedVR2 temporal restoration, complete character keyframe assembly with EbSynth-style optical-flow/patch propagation, and Wan2.1 VACE reference-conditioned masked reconstruction (see [smoke-09-research-benchmark.md](smoke-09-research-benchmark.md)). Full-film indexing (#12) remains deferred.
+
 ## Milestone D: finishing
 Editorial review, colour consistency, film grain match, soundtrack mastering and final export.
 
