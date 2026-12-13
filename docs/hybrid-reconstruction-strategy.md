@@ -28,11 +28,26 @@ Original master asset library (audited, SHA-256-verified observed crops)
    - All local comparative benchmarks (**TAPE** reference restoration, **SeedVR2** temporal restoration, **complete keyframe + local EbSynth-style DIS-flow/edge/occlusion propagation**, and **Wan2.1 VACE** reference-conditioned masked video reconstruction) remain intact and complementary.
    - Specifically, Cloud Experiment 01–02 keyframes plug directly into Smoke 09's local motion-guided temporal propagation and VACE reference conditioning stages once local GPU capacity is available.
 
-## Reusable Model-Independent Packing Tooling
+## Reusable Model-Independent Packing & 30-Second Assembly Tooling
 
-- Module: [reference_sheet_packer.py](../src/puppet_restore/reference_sheet_packer.py)
-- CLI: [pack_reference_sheets.py](../scripts/pack_reference_sheets.py)
-- Example spec: [reference-sheet-pack.example.json](../config/reference-sheet-pack.example.json)
-- Frozen CPU tests: [test_reference_sheet_packer.py](../tests/test_reference_sheet_packer.py)
+- Packing module & CLI: [reference_sheet_packer.py](../src/puppet_restore/reference_sheet_packer.py), [pack_reference_sheets.py](../scripts/pack_reference_sheets.py), [reference-sheet-pack.example.json](../config/reference-sheet-pack.example.json)
+- 30-second hybrid reconstruction & CPU propagation engine: [hybrid_reconstruct_30s.py](../src/puppet_restore/hybrid_reconstruct_30s.py), [assemble_hybrid_30s.py](../scripts/assemble_hybrid_30s.py)
+- Frozen CPU tests: [test_reference_sheet_packer.py](../tests/test_reference_sheet_packer.py), [test_hybrid_reconstruct_30s.py](../tests/test_hybrid_reconstruct_30s.py)
 
-All packing, letterboxing, un-letterboxing crop, SHA-256 manifest generation, temporal comparison grids, and alternating-frame GIF previews run deterministically on CPU with zero AI inference, zero modifications to source media, and zero model-vendor lock-in.
+### 30-Second Funeral Sequence Execution Summary (`00:11:53 – 00:12:23`, `720` frames @ `24 fps`, `1920×808`)
+
+- **Shot 01 (`f=0..179`, `exact_master_reuse`):** Exact 1080p master footage (`good-quality-master.mp4` starting at frame `17641`) with exact measured workprint fade-out over `f=136..179` (`0` cloud calls).
+- **Shot 02 (`f=180..259`, `editorial_black_preserved`):** Intentional 80-frame pure-black transition preserved verbatim (`0` cloud calls).
+- **Shot 03 (`f=260..505`, `cloud_keyframe_motion_propagated`):** Reuses approved Cloud Exp 01 (`f=360` anchor) and Cloud Exp 02 (`f=336`, `f=384`) plus `5` anchor-conditioned Nano Banana keyframes (`f=296, 420, 456, 480, 505`, adding Gourmand `skekAyuk` canonical references for `f>=420`), propagated via CPU CLAHE-normalized direct DIS optical flow + exact workprint fade-in (`f=260..300`).
+- **Shot 04 (`f=506..719`, `cloud_keyframe_motion_propagated`):** Locked-off high-angle wide Crystal Chamber anchored at `f=612` plus `4` anchor-conditioned keyframes (`f=506, 560, 666, 719`), propagated with static-architecture lock + bidirectional foreground/flame optical flow.
+- **Reusable CPU Assembly Command:**
+  ```powershell
+  .\.venv\Scripts\python.exe scripts\assemble_hybrid_30s.py `
+    --plan projects\puppet-theatre\outputs\cloud-exp-04-funeral-30s\shot_keyframe_manifest_30s.json `
+    --workprint-30s projects\puppet-theatre\outputs\smoke-06-funeral\original-30s.mp4 `
+    --master-video projects\puppet-theatre\sources\good-quality-master.mp4 `
+    --smoke06-30s projects\puppet-theatre\outputs\smoke-06-funeral\reconstructed-30s.mp4 `
+    --output-dir projects\puppet-theatre\outputs\cloud-exp-04-funeral-30s
+  ```
+
+All packing, letterboxing, un-letterboxing crop, SHA-256 manifest generation, temporal comparison grids, alternating-frame GIF previews, and CPU motion-guided 30-second assembly run deterministically on CPU with zero local GPU inference, zero modifications to source media, and zero model-vendor lock-in.
