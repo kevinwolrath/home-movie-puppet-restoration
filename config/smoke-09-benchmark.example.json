@@ -1,0 +1,121 @@
+{
+  "schema_version": "1.0",
+  "description": "Non-sensitive example Smoke 09 (Issue #15) benchmark configuration. Copy to projects/<project-id>/manifests/smoke-09-benchmark-config.json with local paths.",
+  "canvas_size": [1920, 808],
+  "interval": {
+    "target_dc_timestamp_seconds": "728/1",
+    "interval_start_dc_seconds": "727/1",
+    "interval_end_dc_seconds": "729/1",
+    "clip_start_dc_seconds": "713/1",
+    "fps": "24/1"
+  },
+  "asset_registry_path": "projects/<project-id>/manifests/smoke-07-asset-registry.json",
+  "baselines": {
+    "source_original_30s": "projects/<project-id>/outputs/smoke-06-funeral/original-30s.mp4",
+    "smoke06_failure_30s": "projects/<project-id>/outputs/smoke-06-funeral/reconstructed-30s.mp4",
+    "smoke07_still": "projects/<project-id>/outputs/smoke-07-character-library/benchmark_001208/reconstructed_still_001208.png",
+    "smoke08_cand_a": "projects/<project-id>/outputs/smoke-08-funeral-poc/candidate_a_pose_aligned_composite.png",
+    "smoke08_cand_b": "projects/<project-id>/outputs/smoke-08-funeral-poc/candidate_b_hybrid_flux2.png",
+    "master_comparison_crop": "projects/<project-id>/outputs/smoke-07-character-library/asset_library/derived/crops/skeksis_ritual_master_skekzok/skeksis_ritual_master_skekzok__left__2430s.png"
+  },
+  "detail_crops": {
+    "complete_character_head_costume": [360, 140, 560, 560],
+    "funeral_bier_and_railing": [520, 280, 900, 520],
+    "brazier_flame": [1320, 0, 560, 540],
+    "stone_corridor_background": [0, 0, 620, 420]
+  },
+  "tape_master_reference_paths": [
+    "projects/<project-id>/outputs/smoke-07-character-library/asset_library/derived/crops/skeksis_ritual_master_skekzok/skeksis_ritual_master_skekzok__left__2430s.png",
+    "projects/<project-id>/outputs/smoke-07-character-library/asset_library/derived/crops/skeksis_ritual_master_skekzok/skeksis_ritual_master_skekzok__costume__168s.png",
+    "projects/<project-id>/outputs/smoke-07-character-library/asset_library/derived/crops/prop_funeral_bier/prop_funeral_bier__wide_deathbed__738s.png",
+    "projects/<project-id>/outputs/smoke-07-character-library/asset_library/derived/crops/env_funeral_stone_wall/env_funeral_stone_wall__carved_stone_corridor__1295s.png"
+  ],
+  "vace_prompt": "Authentic 1982 Jim Henson physical foam-latex puppet Ritual Master Skeksis (skekZok) in left profile wearing weathered crimson-gold ceremonial collar and embroidered robes, carrying the embossed antique bronze funeral bier with open wrought-bronze side railing through a dark torchlit carved-stone corridor. Practical studio fire in the right stone brazier. Preserve exact pose, framing, lighting, and prop geometry.",
+  "keyframe_spec": {
+    "character_entity_id": "skeksis_ritual_master_skekzok",
+    "background_asset_id": "env_funeral_stone_wall__carved_stone_corridor__1295s",
+    "unknown_regions": [
+      {
+        "region_id": "r_rear_pallbearer_unknown",
+        "entity_id": "unresolved_funeral_rear_pallbearer_01",
+        "identity_status": "unknown",
+        "mask_path": "projects/<project-id>/outputs/smoke-08-funeral-poc/masks_001208/mask_r_rear_pallbearer_unknown.png",
+        "preserve_source_only": true
+      }
+    ],
+    "character_layers": [
+      {
+        "layer_id": "skekzok_neck_shoulders_costume",
+        "part": "costume_and_shoulders",
+        "entity_id": "skeksis_ritual_master_skekzok",
+        "asset_id": "skeksis_ritual_master_skekzok__costume__168s",
+        "mask_path": "projects/<project-id>/outputs/smoke-09-research-benchmark/masks_001208/mask_skekzok_costume_neck.png",
+        "z_order": 10,
+        "feather_px": 18,
+        "blend_strength": 0.85
+      },
+      {
+        "layer_id": "skekzok_collar_ornaments",
+        "part": "ornaments",
+        "entity_id": "skeksis_ritual_master_skekzok",
+        "asset_id": "skeksis_ritual_master_skekzok__material__650s",
+        "mask_path": "projects/<project-id>/outputs/smoke-09-research-benchmark/masks_001208/mask_skekzok_collar_ornaments.png",
+        "z_order": 15,
+        "feather_px": 14,
+        "blend_strength": 0.82
+      },
+      {
+        "layer_id": "skekzok_head_profile",
+        "part": "head",
+        "entity_id": "skeksis_ritual_master_skekzok",
+        "asset_id": "skeksis_ritual_master_skekzok__left__2430s",
+        "mask_path": "projects/<project-id>/outputs/smoke-08-funeral-poc/masks_001208/mask_r_front_skeksis_ritual_master.png",
+        "z_order": 20,
+        "feather_px": 15,
+        "blend_strength": 0.94
+      },
+      {
+        "layer_id": "skekzok_headdress_spire",
+        "part": "ornaments",
+        "entity_id": "skeksis_ritual_master_skekzok",
+        "asset_id": "skeksis_ritual_master_skekzok__face_expression__1092s",
+        "mask_path": "projects/<project-id>/outputs/smoke-09-research-benchmark/masks_001208/mask_skekzok_spire.png",
+        "z_order": 25,
+        "feather_px": 10,
+        "blend_strength": 0.92
+      }
+    ],
+    "prop_layers": [
+      {
+        "layer_id": "prop_funeral_bier",
+        "entity_id": "prop_funeral_bier",
+        "asset_id": "prop_funeral_bier__wide_deathbed__738s",
+        "mask_path": "projects/<project-id>/outputs/smoke-08-funeral-poc/masks_001208/mask_r_prop_funeral_bier.png",
+        "z_order": 30,
+        "occludes_character": true,
+        "feather_px": 22,
+        "blend_strength": 0.72
+      },
+      {
+        "layer_id": "prop_carrying_poles",
+        "entity_id": "prop_funeral_bier",
+        "asset_id": "prop_funeral_bier__ornate_fabric_trim__738s",
+        "mask_path": "projects/<project-id>/outputs/smoke-08-funeral-poc/masks_001208/mask_r_prop_carrying_poles.png",
+        "z_order": 32,
+        "occludes_character": false,
+        "feather_px": 16,
+        "blend_strength": 0.65
+      },
+      {
+        "layer_id": "prop_brazier_flame",
+        "entity_id": "prop_brazier_flame",
+        "asset_id": "prop_brazier_flame__lit_brazier_flame__2360s",
+        "mask_path": "projects/<project-id>/outputs/smoke-08-funeral-poc/masks_001208/mask_r_prop_brazier_flame.png",
+        "z_order": 35,
+        "occludes_character": false,
+        "feather_px": 24,
+        "blend_strength": 0.68
+      }
+    ]
+  }
+}

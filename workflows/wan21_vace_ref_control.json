@@ -1,0 +1,212 @@
+{
+  "meta": {
+    "method_id": "vace",
+    "variant": "wan21_vace_1.3b_fp16",
+    "is_complete_reconstruction": true,
+    "uses_human_skeleton_assumption": false,
+    "cpu_offload_required_8gb": false,
+    "vram_profile": "8gb_lowvram_primary",
+    "width": 832,
+    "height": 352,
+    "sampled_frame_length": 49,
+    "trim_to_exact_frames": 48,
+    "reference_image_name": "smoke09_vace_ref_skekzok.png",
+    "control_video_name": "smoke09_vace_struct_2s.mp4",
+    "control_mask_name": "smoke09_vace_mask_2s.mp4"
+  },
+  "prompt": {
+    "1": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "wan2.1_vace_1.3B_fp16.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "2": {
+      "class_type": "ModelSamplingSD3",
+      "inputs": {
+        "model": [
+          "1",
+          0
+        ],
+        "shift": 6.0
+      }
+    },
+    "3": {
+      "class_type": "CLIPLoaderGGUF",
+      "inputs": {
+        "clip_name": "umt5-xxl-encoder-Q5_K_M.gguf",
+        "type": "wan"
+      }
+    },
+    "4": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "wan_2.1_vae.safetensors"
+      }
+    },
+    "5": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "clip": [
+          "3",
+          0
+        ],
+        "text": "Authentic 1982 Jim Henson physical foam-latex puppet Ritual Master Skeksis (skekZok) in left profile wearing weathered crimson-gold ceremonial collar and embroidered robes, carrying the embossed antique bronze funeral bier with open wrought-bronze side railing through a dark torchlit carved-stone corridor."
+      }
+    },
+    "6": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "clip": [
+          "3",
+          0
+        ],
+        "text": "generic CGI monster, plastic 3D render, cartoon bird, human face, blurred VHS smear, invented extra characters, distorted prop geometry, floating medallions, watermark, text"
+      }
+    },
+    "7": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "smoke09_vace_ref_skekzok.png"
+      }
+    },
+    "8": {
+      "class_type": "LoadVideo",
+      "inputs": {
+        "file": "smoke09_vace_struct_2s.mp4"
+      }
+    },
+    "9": {
+      "class_type": "GetVideoComponents",
+      "inputs": {
+        "video": [
+          "8",
+          0
+        ]
+      }
+    },
+    "10": {
+      "class_type": "LoadVideo",
+      "inputs": {
+        "file": "smoke09_vace_mask_2s.mp4"
+      }
+    },
+    "11": {
+      "class_type": "GetVideoComponents",
+      "inputs": {
+        "video": [
+          "10",
+          0
+        ]
+      }
+    },
+    "12": {
+      "class_type": "ImageToMask",
+      "inputs": {
+        "image": [
+          "11",
+          0
+        ],
+        "channel": "red"
+      }
+    },
+    "13": {
+      "class_type": "WanVaceToVideo",
+      "inputs": {
+        "positive": [
+          "5",
+          0
+        ],
+        "negative": [
+          "6",
+          0
+        ],
+        "vae": [
+          "4",
+          0
+        ],
+        "width": 832,
+        "height": 352,
+        "length": 49,
+        "batch_size": 1,
+        "strength": 1.0,
+        "control_video": [
+          "9",
+          0
+        ],
+        "control_masks": [
+          "12",
+          0
+        ],
+        "reference_image": [
+          "7",
+          0
+        ]
+      }
+    },
+    "14": {
+      "class_type": "KSampler",
+      "inputs": {
+        "model": [
+          "2",
+          0
+        ],
+        "positive": [
+          "13",
+          0
+        ],
+        "negative": [
+          "13",
+          1
+        ],
+        "latent_image": [
+          "13",
+          2
+        ],
+        "seed": 109,
+        "steps": 20,
+        "cfg": 5.0,
+        "sampler_name": "uni_pc",
+        "scheduler": "simple",
+        "denoise": 1.0
+      }
+    },
+    "15": {
+      "class_type": "TrimVideoLatent",
+      "inputs": {
+        "samples": [
+          "14",
+          0
+        ],
+        "trim_amount": [
+          "13",
+          3
+        ]
+      }
+    },
+    "16": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "15",
+          0
+        ],
+        "vae": [
+          "4",
+          0
+        ]
+      }
+    },
+    "17": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "images": [
+          "16",
+          0
+        ],
+        "filename_prefix": "smoke09_vace_1_3b"
+      }
+    }
+  }
+}

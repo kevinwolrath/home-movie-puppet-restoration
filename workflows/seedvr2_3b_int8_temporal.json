@@ -1,0 +1,162 @@
+{
+  "meta": {
+    "method_id": "seedvr2",
+    "variant": "3b_int8",
+    "is_complete_reconstruction": false,
+    "category": "restoration_diagnostic_only",
+    "unet_name": "seedvr2_3b_int8_convrot.safetensors",
+    "vae_name": "seedvr2_ema_vae_fp16.safetensors",
+    "vram_profile": "8gb_lowvram_primary",
+    "cpu_offload_expected": true,
+    "color_correction_method": "lab",
+    "frames_per_chunk": 9,
+    "temporal_overlap": 1
+  },
+  "prompt": {
+    "1": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "seedvr2_3b_int8_convrot.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "2": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "seedvr2_ema_vae_fp16.safetensors"
+      }
+    },
+    "3": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "smoke09_input_728s.png"
+      }
+    },
+    "4": {
+      "class_type": "SeedVR2Preprocess",
+      "inputs": {
+        "resized_images": [
+          "3",
+          0
+        ]
+      }
+    },
+    "5": {
+      "class_type": "VAEEncode",
+      "inputs": {
+        "pixels": [
+          "4",
+          0
+        ],
+        "vae": [
+          "2",
+          0
+        ]
+      }
+    },
+    "6": {
+      "class_type": "SeedVR2TemporalChunk",
+      "inputs": {
+        "latent": [
+          "5",
+          0
+        ],
+        "temporal_overlap": 1,
+        "chunking_mode": {
+          "chunking_mode": "manual",
+          "frames_per_chunk": 9
+        }
+      }
+    },
+    "7": {
+      "class_type": "SeedVR2Conditioning",
+      "inputs": {
+        "model": [
+          "1",
+          0
+        ],
+        "vae_conditioning": [
+          "6",
+          0
+        ]
+      }
+    },
+    "8": {
+      "class_type": "KSampler",
+      "inputs": {
+        "model": [
+          "1",
+          0
+        ],
+        "positive": [
+          "7",
+          0
+        ],
+        "negative": [
+          "7",
+          1
+        ],
+        "latent_image": [
+          "6",
+          0
+        ],
+        "seed": 42,
+        "steps": 1,
+        "cfg": 1.0,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1.0
+      }
+    },
+    "9": {
+      "class_type": "SeedVR2TemporalMerge",
+      "inputs": {
+        "latents": [
+          "8",
+          0
+        ],
+        "temporal_overlap": [
+          "6",
+          1
+        ]
+      }
+    },
+    "10": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "9",
+          0
+        ],
+        "vae": [
+          "2",
+          0
+        ]
+      }
+    },
+    "11": {
+      "class_type": "SeedVR2PostProcessing",
+      "inputs": {
+        "images": [
+          "10",
+          0
+        ],
+        "original_resized_images": [
+          "3",
+          0
+        ],
+        "color_correction_method": "lab"
+      }
+    },
+    "12": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "images": [
+          "11",
+          0
+        ],
+        "filename_prefix": "smoke09_seedvr2_3b"
+      }
+    }
+  }
+}
