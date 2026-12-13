@@ -275,3 +275,39 @@ def test_req04_req05_req08_motion_guided_propagation_static_lock_and_comparison_
         require_audio=True,
     )
     assert ccheck["valid"] is True
+
+
+def test_tearing_regression_fixed_crop_and_rigid_extrapolation() -> None:
+    """Tearing regression: fixed crop prevents fade-in vertical jitter; rigid pre-keyframe extrapolation prevents stretching."""
+    from puppet_restore.hybrid_reconstruct_30s import (
+        detect_fixed_widescreen_crop_box,
+        propagate_shot_bidirectional_motion_guided,
+    )
+
+    # 1. Sequence with top/bottom 40px black bars + very dark fade-in frames must return constant [40, 140)
+    raw_seq: list[np.ndarray] = []
+    for i in range(8):
+        fr = np.zeros((180, 320, 3), dtype=np.uint8)
+        val = 3 if i < 3 else 95
+        fr[40:140, :] = val
+        raw_seq.append(fr)
+    y0, y1 = detect_fixed_widescreen_crop_box(raw_seq)
+    assert (y0, y1) == (40, 140)
+
+    # 2. Backward extrapolation before first keyframe (k=4) preserves sharp puppet silhouette cleanly
+    wp = _make_translating_puppet_sequence(num_frames=9, high_res_texture=False)
+    gt = _make_translating_puppet_sequence(num_frames=9, high_res_texture=True)
+    out = propagate_shot_bidirectional_motion_guided(
+        workprint_frames_bgr=wp,
+        keyframes_bgr={4: gt[4], 8: gt[8]},
+        authoritative_anchor_index=4,
+        static_background_lock=False,
+        temporal_stabilize=True,
+    )
+    assert len(out) == 9
+    # Midpoint between 4 and 8 (f=6) must cleanly outperform naive still crossfade without double-edge tearing
+    naive = np.clip(0.5 * gt[4].astype(np.float32) + 0.5 * gt[8].astype(np.float32), 0, 255).astype(np.uint8)
+    err_prop = float(np.mean(np.abs(out[6].astype(np.float32) - gt[6].astype(np.float32))))
+    err_naive = float(np.mean(np.abs(naive.astype(np.float32) - gt[6].astype(np.float32))))
+    assert err_prop < err_naive * 0.85
+

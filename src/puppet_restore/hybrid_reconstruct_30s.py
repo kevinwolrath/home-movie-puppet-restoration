@@ -24,6 +24,32 @@ import numpy as np
 from puppet_restore.reference_sheet_packer import sha256_file
 
 
+def detect_fixed_widescreen_crop_box(
+    frames_bgr: list[np.ndarray],
+    *,
+    dark_threshold: float = 10.0,
+) -> tuple[int, int]:
+    """Detect one fixed global [y0, y1) active cinema crop box across a clip (prevents fade-in vertical crop jitter)."""
+    if not frames_bgr:
+        raise ValueError("frames_bgr must be non-empty")
+    h, w = frames_bgr[0].shape[:2]
+    y0_samples: list[int] = []
+    y1_samples: list[int] = []
+    for f in frames_bgr:
+        gray = cv2.cvtColor(f, cv2.COLOR_BGR2GRAY)
+        if float(gray.mean()) < 14.0:
+            continue
+        active = np.where(gray.mean(axis=1) > dark_threshold)[0]
+        if len(active) >= int(h * 0.5):
+            y0_samples.append(int(active[0]))
+            y1_samples.append(int(active[-1]) + 1)
+    if not y0_samples:
+        target_h = round(w * 808 / 1920)
+        y0 = max(0, (h - target_h) // 2)
+        return y0, min(h, y0 + target_h)
+    return round(float(np.median(y0_samples))), round(float(np.median(y1_samples)))
+
+
 def crop_active_widescreen_region(frame_bgr: np.ndarray, *, dark_threshold: float = 10.0) -> np.ndarray:
     """Crop top/bottom black letterbox bars from a 16:9 workprint frame (matching Smoke 07/08 active 2.38:1 region)."""
     h, w = frame_bgr.shape[:2]
@@ -89,7 +115,7 @@ def build_default_30s_shot_plan(
                 "fade_in_end_frame": 300,
                 "static_background_lock": False,
                 "authoritative_anchor_frame": 360,
-                "keyframe_indices": [296, 336, 360, 384, 420, 456, 480, 505],
+                "keyframe_indices": [336, 360, 384, 420, 456, 480, 505],
                 "reused_keyframe_indices": [336, 360, 384],
                 "characters": [
                     "skeksis_ritual_master_skekzok",
@@ -218,12 +244,6 @@ def _warp_array(arr: np.ndarray, flow: np.ndarray, *, interp: int = cv2.INTER_CU
     return np.asarray(cv2.remap(arr, map_x, map_y, interpolation=interp, borderMode=cv2.BORDER_REPLICATE), dtype=arr.dtype)
 
 
-def _compose_backward_flow(flow_prev_to_anchor: np.ndarray, flow_cur_to_prev: np.ndarray) -> np.ndarray:
-    """Compose backward flow cur->prev with prev->anchor to yield cur->anchor."""
-    warped_prev = _warp_array(flow_prev_to_anchor, flow_cur_to_prev, interp=cv2.INTER_LINEAR)
-    return np.asarray(flow_cur_to_prev + warped_prev, dtype=np.float32)
-
-
 def _compute_pair_dis_flow_and_conf(
     src_gray: np.ndarray,
     dst_gray: np.ndarray,
@@ -275,6 +295,147 @@ def _compute_static_background_mask(workprint_grays: list[np.ndarray], target_hw
     return np.asarray(np.clip(dyn, 0.0, 1.0), dtype=np.float32)
 
 
+def _invert_flow_fixed_point(flow_a2b: np.ndarray, *, iters: int = 12) -> np.ndarray:
+    """Invert forward displacement field a->b to backward warp field b->a via fixed-point iteration."""
+    g = np.asarray(-flow_a2b, dtype=np.float32)
+    for _ in range(iters):
+        g = np.asarray(-_warp_array(flow_a2b, g, interp=cv2.INTER_LINEAR), dtype=np.float32)
+    return g
+
+
+def _regularize_flow_no_fold(flow: np.ndarray, *, sigma: float = 1.8, max_iters: int = 3) -> np.ndarray:
+    """Smooth displacement field and suppress Jacobian foldovers (det(I + J(flow)) < 0.25) that cause tearing."""
+    f = np.asarray(flow, dtype=np.float32).copy()
+    if sigma > 0.0:
+        f = np.asarray(cv2.GaussianBlur(f, (0, 0), sigma), dtype=np.float32)
+    for _ in range(max_iters):
+        du_dx = np.gradient(f[:, :, 0], axis=1)
+        du_dy = np.gradient(f[:, :, 0], axis=0)
+        dv_dx = np.gradient(f[:, :, 1], axis=1)
+        dv_dy = np.gradient(f[:, :, 1], axis=0)
+        det = (1.0 + du_dx) * (1.0 + dv_dy) - du_dy * dv_dx
+        bad = det < 0.25
+        if not np.any(bad):
+            break
+        strong = np.asarray(cv2.GaussianBlur(f, (0, 0), max(1.2, sigma * 2.2)), dtype=np.float32)
+        bad_m = np.asarray(cv2.GaussianBlur(bad.astype(np.float32), (0, 0), max(1.0, sigma * 1.4)), dtype=np.float32)[
+            :, :, None
+        ]
+        f = np.asarray(f * (1.0 - bad_m) + strong * bad_m, dtype=np.float32)
+    return f
+
+
+def _compute_sharp_keyframe_correspondence(
+    kf0_bgr: np.ndarray,
+    kf1_bgr: np.ndarray,
+    *,
+    flow_width: int = 640,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Compute multi-scale bidirectional optical flow and occlusion confidence directly between sharp keyframes."""
+    th, tw = kf0_bgr.shape[:2]
+    fw = min(tw, max(64, flow_width))
+    fh = max(32, round(fw * th / float(tw)))
+    clahe = cv2.createCLAHE(clipLimit=2.4, tileGridSize=(8, 8))
+    g0 = clahe.apply(cv2.resize(cv2.cvtColor(kf0_bgr, cv2.COLOR_BGR2GRAY), (fw, fh), interpolation=cv2.INTER_AREA))
+    g1 = clahe.apply(cv2.resize(cv2.cvtColor(kf1_bgr, cv2.COLOR_BGR2GRAY), (fw, fh), interpolation=cv2.INTER_AREA))
+
+    dis = cv2.DISOpticalFlow.create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
+    f01_raw = np.asarray(dis.calc(g0, g1, np.zeros((fh, fw, 2), dtype=np.float32)), dtype=np.float32)
+    f10_raw = np.asarray(dis.calc(g1, g0, np.zeros((fh, fw, 2), dtype=np.float32)), dtype=np.float32)
+    sig = max(0.8, min(2.0, fw / 340.0))
+    f01 = _regularize_flow_no_fold(f01_raw, sigma=sig)
+    f10 = _regularize_flow_no_fold(f10_raw, sigma=sig)
+
+    err0 = np.linalg.norm(f01 + _warp_array(f10, f01, interp=cv2.INTER_LINEAR), axis=2)
+    err1 = np.linalg.norm(f10 + _warp_array(f01, f10, interp=cv2.INTER_LINEAR), axis=2)
+    occ0 = np.clip(np.exp(-np.maximum(0.0, err0 - 1.8) / 2.2), 0.02, 1.0).astype(np.float32)
+    occ1 = np.clip(np.exp(-np.maximum(0.0, err1 - 1.8) / 2.2), 0.02, 1.0).astype(np.float32)
+    return f01, f10, occ0, occ1
+
+
+def _measure_workprint_timing_curve(wp_frames_bgr: list[np.ndarray]) -> list[float]:
+    """Measure per-frame workprint motion progress u[t] in [0..1] to preserve original puppet timing/pauses."""
+    n = len(wp_frames_bgr)
+    if n <= 1:
+        return [0.0] * n
+    if n == 2:
+        return [0.0, 1.0]
+    th, tw = wp_frames_bgr[0].shape[:2]
+    fw = min(tw, 320)
+    fh = max(32, round(fw * th / float(tw)))
+    grays = [
+        cv2.resize(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), (fw, fh), interpolation=cv2.INTER_AREA)
+        for f in wp_frames_bgr
+    ]
+    dis = cv2.DISOpticalFlow.create(cv2.DISOPTICAL_FLOW_PRESET_FAST)
+    speeds = [0.0]
+    for t in range(1, n):
+        fl = np.asarray(dis.calc(grays[t - 1], grays[t], np.zeros((fh, fw, 2), dtype=np.float32)), dtype=np.float32)
+        mag = float(np.percentile(np.linalg.norm(fl, axis=2), 85.0))
+        speeds.append(max(0.15, mag))
+    cum = np.cumsum(speeds)
+    total = max(float(cum[-1]), 1e-5)
+    u_raw = (cum / total).tolist()
+    return [0.75 * float(u_raw[i]) + 0.25 * (i / float(n - 1)) for i in range(n)]
+
+
+def _estimate_rigid_shift_trajectory(
+    wp_frames_bgr: list[np.ndarray],
+    anchor_idx: int,
+    *,
+    max_abs_dx_px: float = 110.0,
+    max_abs_dy_px: float = 28.0,
+) -> dict[int, tuple[float, float]]:
+    """Estimate smooth rigid 2D translation (dx, dy) from anchor_idx to each frame (prevents rubber-sheet warping)."""
+    n = len(wp_frames_bgr)
+    th, tw = wp_frames_bgr[0].shape[:2]
+    # Focus phase correlation on central puppet/prop band (avoiding flickering right-edge flames & top/bottom edges)
+    x0, x1 = int(tw * 0.10), int(tw * 0.72)
+    y0, y1 = int(th * 0.18), int(th * 0.94)
+    rw = min(384, max(64, x1 - x0))
+    rh = max(48, round(rw * (y1 - y0) / float(max(1, x1 - x0))))
+    sx_scale = (x1 - x0) / float(rw)
+    sy_scale = (y1 - y0) / float(rh)
+    hann = cv2.createHanningWindow((rw, rh), cv2.CV_32F)
+
+    def _roi(idx: int) -> np.ndarray:
+        crop = cv2.cvtColor(wp_frames_bgr[idx][y0:y1, x0:x1], cv2.COLOR_BGR2GRAY)
+        return cv2.resize(crop, (rw, rh), interpolation=cv2.INTER_AREA).astype(np.float32)
+
+    shifts: dict[int, tuple[float, float]] = {anchor_idx: (0.0, 0.0)}
+    # Backward from anchor_idx -> 0
+    for idx in range(anchor_idx - 1, -1, -1):
+        a = _roi(idx + 1)
+        b = _roi(idx)
+        px_prev, py_prev = shifts[idx + 1]
+        if float(b.mean()) < 7.0:
+            sx, sy = 0.0, 0.0
+        else:
+            (dx_r, dy_r), _ = cv2.phaseCorrelate(a, b, hann)
+            sx = float(np.clip(dx_r * sx_scale, -4.5, 4.5))
+            sy = float(np.clip(dy_r * sy_scale, -2.0, 2.0))
+        shifts[idx] = (
+            float(np.clip(px_prev + sx, -max_abs_dx_px, max_abs_dx_px)),
+            float(np.clip(py_prev + sy, -max_abs_dy_px, max_abs_dy_px)),
+        )
+    # Forward from anchor_idx -> n - 1
+    for idx in range(anchor_idx + 1, n):
+        a = _roi(idx - 1)
+        b = _roi(idx)
+        px_prev, py_prev = shifts[idx - 1]
+        if float(b.mean()) < 7.0:
+            sx, sy = 0.0, 0.0
+        else:
+            (dx_r, dy_r), _ = cv2.phaseCorrelate(a, b, hann)
+            sx = float(np.clip(dx_r * sx_scale, -4.5, 4.5))
+            sy = float(np.clip(dy_r * sy_scale, -2.0, 2.0))
+        shifts[idx] = (
+            float(np.clip(px_prev + sx, -max_abs_dx_px, max_abs_dx_px)),
+            float(np.clip(py_prev + sy, -max_abs_dy_px, max_abs_dy_px)),
+        )
+    return shifts
+
+
 def propagate_shot_bidirectional_motion_guided(
     *,
     workprint_frames_bgr: list[np.ndarray],
@@ -283,10 +444,10 @@ def propagate_shot_bidirectional_motion_guided(
     static_background_lock: bool = False,
     harmonize_keyframe_color: bool = True,
     temporal_stabilize: bool = True,
-    flow_max_width: int = 960,
-    flame_luma_track_strength: float = 0.25,
+    flow_max_width: int = 640,
+    flame_luma_track_strength: float = 0.20,
 ) -> list[np.ndarray]:
-    """Propagate sparse reconstructed keyframes across a shot using bidirectional workprint-driven DIS optical flow (REQ-04, REQ-05)."""
+    """Propagate sparse reconstructed keyframes with sharp bidirectional keyframe flow, workprint timing, occlusion masks, and rigid extrapolation."""
     n = len(workprint_frames_bgr)
     if n == 0:
         raise ValueError("workprint_frames_bgr must be non-empty")
@@ -296,7 +457,6 @@ def propagate_shot_bidirectional_motion_guided(
         raise ValueError(f"authoritative_anchor_index {authoritative_anchor_index} missing from keyframes_bgr")
 
     th, tw = workprint_frames_bgr[0].shape[:2]
-    # Resize all keyframes to exact target canvas and optionally harmonize global Lab exposure to shot anchor
     anchor_kf = cv2.resize(keyframes_bgr[authoritative_anchor_index], (tw, th), interpolation=cv2.INTER_LANCZOS4)
     norm_kfs: dict[int, np.ndarray] = {}
     for kidx, kim in sorted(keyframes_bgr.items()):
@@ -305,111 +465,91 @@ def propagate_shot_bidirectional_motion_guided(
             resized = _match_lab_global(resized, anchor_kf, strength=0.60)
         norm_kfs[kidx] = resized
 
-    # Downscale workprint frames and apply CLAHE exposure normalization so fades & flame flicker do not corrupt optical flow
-    scale = min(1.0, flow_max_width / float(tw))
-    fw = max(32, round(tw * scale))
-    fh = max(32, round(th * scale))
-    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
-    wp_grays_raw = [
-        cv2.resize(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), (fw, fh), interpolation=cv2.INTER_AREA)
-        for f in workprint_frames_bgr
-    ]
-    wp_grays = [clahe.apply(g) for g in wp_grays_raw]
-    dis = cv2.DISOpticalFlow.create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
-    smooth_sig = max(1.2, min(3.2, fw / 320.0))
-
     kf_sorted = sorted(norm_kfs.keys())
     out_frames: list[np.ndarray | None] = [None] * n
     for kidx in kf_sorted:
         out_frames[kidx] = norm_kfs[kidx].copy()
 
-    # 1. Extrapolate backward before first keyframe (if kf_sorted[0] > 0) using direct CLAHE flow + dark-fade safety clamp
+    # 1. Rigid workprint-tracked backward extrapolation before first keyframe (zero rubber-sheet warping!)
     first_k = kf_sorted[0]
     if first_k > 0:
-        ref_luma = max(float(wp_grays_raw[first_k].mean()), 1.0)
+        shifts = _estimate_rigid_shift_trajectory(workprint_frames_bgr[: first_k + 1], first_k)
+        wp_k_gray = cv2.cvtColor(workprint_frames_bgr[first_k], cv2.COLOR_BGR2GRAY).astype(np.float32)
         for t in range(first_k - 1, -1, -1):
-            cur_luma = float(wp_grays_raw[t].mean())
-            if cur_luma < max(6.0, ref_luma * 0.35):
-                # Very dark fade-in frames have minimal reliable optical signal; estimate clean rigid global shift only
-                shift, _ = cv2.phaseCorrelate(wp_grays[first_k].astype(np.float32), wp_grays[t].astype(np.float32))
-                dx = float(np.clip(-shift[0], -18.0, 18.0))
-                dy = float(np.clip(-shift[1], -8.0, 8.0))
-                direct_f = np.zeros((fh, fw, 2), dtype=np.float32)
-                direct_f[:, :, 0] = dx
-                direct_f[:, :, 1] = dy
-            else:
-                direct_f, conf_d = _compute_pair_dis_flow_and_conf(
-                    wp_grays[first_k], wp_grays[t], dis, smooth_sigma=smooth_sig * 1.4
+            dx, dy = shifts[t]
+            m_aff = np.array([[1.0, 0.0, dx], [0.0, 1.0, dy]], dtype=np.float32)
+            warped = np.asarray(
+                cv2.warpAffine(norm_kfs[first_k], m_aff, (tw, th), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REFLECT_101),
+                dtype=np.float32,
+            )
+            if flame_luma_track_strength > 0.0:
+                wp_t_gray = cv2.cvtColor(workprint_frames_bgr[t], cv2.COLOR_BGR2GRAY).astype(np.float32)
+                wp_k_w = np.asarray(
+                    cv2.warpAffine(wp_k_gray, m_aff, (tw, th), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101),
+                    dtype=np.float32,
                 )
-                # Attenuate unreliable low-confidence flow to rigid median shift so dark regions stay solid
-                med_x = float(np.median(direct_f[:, :, 0]))
-                med_y = float(np.median(direct_f[:, :, 1]))
-                direct_f[:, :, 0] = conf_d * direct_f[:, :, 0] + (1.0 - conf_d) * med_x
-                direct_f[:, :, 1] = conf_d * direct_f[:, :, 1] + (1.0 - conf_d) * med_y
-            out_frames[t] = _warp_array(norm_kfs[first_k], _upscale_flow(direct_f, (th, tw)))
+                d_luma = np.clip(cv2.GaussianBlur(wp_t_gray - wp_k_w, (15, 15), 4.0) * flame_luma_track_strength, -16.0, 16.0)
+                warped = warped + d_luma[:, :, None]
+            out_frames[t] = np.clip(warped, 0.0, 255.0).astype(np.uint8)
 
-    # 2. Extrapolate forward after last keyframe (if kf_sorted[-1] < n - 1) using direct CLAHE flow
+    # 2. Rigid workprint-tracked forward extrapolation after last keyframe
     last_k = kf_sorted[-1]
     if last_k < n - 1:
+        shifts = _estimate_rigid_shift_trajectory(workprint_frames_bgr[last_k:], 0)
         for t in range(last_k + 1, n):
-            direct_f, conf_d = _compute_pair_dis_flow_and_conf(
-                wp_grays[last_k], wp_grays[t], dis, smooth_sigma=smooth_sig * 1.4
+            dx, dy = shifts[t - last_k]
+            m_aff = np.array([[1.0, 0.0, dx], [0.0, 1.0, dy]], dtype=np.float32)
+            out_frames[t] = np.asarray(
+                cv2.warpAffine(norm_kfs[last_k], m_aff, (tw, th), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REFLECT_101),
+                dtype=np.uint8,
             )
-            med_x = float(np.median(direct_f[:, :, 0]))
-            med_y = float(np.median(direct_f[:, :, 1]))
-            direct_f[:, :, 0] = conf_d * direct_f[:, :, 0] + (1.0 - conf_d) * med_x
-            direct_f[:, :, 1] = conf_d * direct_f[:, :, 1] + (1.0 - conf_d) * med_y
-            out_frames[t] = _warp_array(norm_kfs[last_k], _upscale_flow(direct_f, (th, tw)))
 
-    # 3. Direct keyframe-to-frame bidirectional occlusion-aware motion-guided propagation inside every span [k0, k1]
+    # 3. Sharp bidirectional keyframe correspondence + fixed-point flow inversion + workprint timing inside every [k0, k1]
     for s_idx in range(len(kf_sorted) - 1):
         k0, k1 = kf_sorted[s_idx], kf_sorted[s_idx + 1]
         span = k1 - k0
         if span <= 1:
             continue
 
+        f01, f10, occ0, occ1 = _compute_sharp_keyframe_correspondence(
+            norm_kfs[k0], norm_kfs[k1], flow_width=flow_max_width
+        )
+        u_curve = _measure_workprint_timing_curve(workprint_frames_bgr[k0 : k1 + 1])
         wp_k0_gray = cv2.cvtColor(workprint_frames_bgr[k0], cv2.COLOR_BGR2GRAY).astype(np.float32)
         wp_k1_gray = cv2.cvtColor(workprint_frames_bgr[k1], cv2.COLOR_BGR2GRAY).astype(np.float32)
+
         for t in range(k0 + 1, k1):
-            alpha = (t - k0) / float(span)
-            # Direct regularized DIS flow from frame t -> k0 and frame t -> k1 (avoids exponential multi-step warp drift!)
-            f_t2k0, c_t2k0 = _compute_pair_dis_flow_and_conf(
-                wp_grays[k0], wp_grays[t], dis, smooth_sigma=smooth_sig
-            )
-            f_t2k1, c_t2k1 = _compute_pair_dis_flow_and_conf(
-                wp_grays[k1], wp_grays[t], dis, smooth_sigma=smooth_sig
-            )
+            u = float(u_curve[t - k0])
+            ft0 = _invert_flow_fixed_point(u * f01, iters=12)
+            ft1 = _invert_flow_fixed_point((1.0 - u) * f10, iters=12)
 
-            # Stabilize low-confidence areas (e.g. flickering flame core / dark corners) toward coherent local median flow
-            for flw, cnf in ((f_t2k0, c_t2k0), (f_t2k1, c_t2k1)):
-                blend_c = np.clip(cnf, 0.25, 1.0)
-                med_x = float(np.median(flw[:, :, 0]))
-                med_y = float(np.median(flw[:, :, 1]))
-                flw[:, :, 0] = blend_c * flw[:, :, 0] + (1.0 - blend_c) * med_x
-                flw[:, :, 1] = blend_c * flw[:, :, 1] + (1.0 - blend_c) * med_y
+            c0_t = np.clip(_warp_array(occ0, ft0, interp=cv2.INTER_LINEAR), 0.02, 1.0)
+            c1_t = np.clip(_warp_array(occ1, ft1, interp=cv2.INTER_LINEAR), 0.02, 1.0)
+            c0_u = cv2.resize(c0_t, (tw, th), interpolation=cv2.INTER_LINEAR)
+            c1_u = cv2.resize(c1_t, (tw, th), interpolation=cv2.INTER_LINEAR)
 
-            up_f = _upscale_flow(f_t2k0, (th, tw))
-            up_b = _upscale_flow(f_t2k1, (th, tw))
-            w_f_img = _warp_array(norm_kfs[k0], up_f).astype(np.float32)
-            w_b_img = _warp_array(norm_kfs[k1], up_b).astype(np.float32)
+            up0 = _upscale_flow(ft0, (th, tw))
+            up1 = _upscale_flow(ft1, (th, tw))
+            w0 = _warp_array(norm_kfs[k0], up0).astype(np.float32)
+            w1 = _warp_array(norm_kfs[k1], up1).astype(np.float32)
 
-            c_f = cv2.resize(c_t2k0, (tw, th), interpolation=cv2.INTER_LINEAR)
-            c_b = cv2.resize(c_t2k1, (tw, th), interpolation=cv2.INTER_LINEAR)
-            # Smooth temporal weighting modulated by forward-backward occlusion confidence
-            wt_f = ((1.0 - alpha) ** 1.35) * c_f + 1e-4
-            wt_b = (alpha ** 1.35) * c_b + 1e-4
-            w_sum = (wt_f + wt_b)[:, :, None]
-            blended = (w_f_img * wt_f[:, :, None] + w_b_img * wt_b[:, :, None]) / w_sum
+            # Smoothstep temporal ramp sharpened by forward-backward occlusion confidence (eliminates ghosting!)
+            s_u = u * u * (3.0 - 2.0 * u)
+            wt0 = (1.0 - s_u) * (c0_u ** 2.5) + 1e-4
+            wt1 = s_u * (c1_u ** 2.5) + 1e-4
+            w_sum = wt0 + wt1
+            blended = (w0 * wt0[:, :, None] + w1 * wt1[:, :, None]) / w_sum[:, :, None]
 
-            # Follow original 24fps workprint local lighting/flame flicker delta gently
+            # Track original 24fps workprint flame/lighting luminance flicker gently
             if flame_luma_track_strength > 0.0:
                 wp_t_gray = cv2.cvtColor(workprint_frames_bgr[t], cv2.COLOR_BGR2GRAY).astype(np.float32)
                 wp_ref_w = (
-                    _warp_array(wp_k0_gray, up_f, interp=cv2.INTER_LINEAR) * wt_f
-                    + _warp_array(wp_k1_gray, up_b, interp=cv2.INTER_LINEAR) * wt_b
-                ) / (wt_f + wt_b)
-                d_luma = cv2.GaussianBlur(wp_t_gray - wp_ref_w, (15, 15), 4.0)
-                d_luma = np.clip(d_luma * flame_luma_track_strength, -20.0, 20.0)
+                    _warp_array(wp_k0_gray, up0, interp=cv2.INTER_LINEAR) * wt0
+                    + _warp_array(wp_k1_gray, up1, interp=cv2.INTER_LINEAR) * wt1
+                ) / w_sum
+                d_luma = np.clip(
+                    cv2.GaussianBlur(wp_t_gray - wp_ref_w, (15, 15), 4.0) * flame_luma_track_strength, -18.0, 18.0
+                )
                 blended = blended + d_luma[:, :, None]
 
             out_frames[t] = np.clip(blended, 0.0, 255.0).astype(np.uint8)
@@ -418,6 +558,12 @@ def propagate_shot_bidirectional_motion_guided(
 
     # 4. Locked-off static background lock (eliminates background breathing/swimming on static wide shots)
     if static_background_lock:
+        fw_bg = min(tw, 480)
+        fh_bg = max(32, round(fw_bg * th / float(tw)))
+        wp_grays_raw = [
+            cv2.resize(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), (fw_bg, fh_bg), interpolation=cv2.INTER_AREA)
+            for f in workprint_frames_bgr
+        ]
         dyn_mask = _compute_static_background_mask(wp_grays_raw, (th, tw))[:, :, None]
         anchor_f = anchor_kf.astype(np.float32)
         for t in range(n):
@@ -427,19 +573,28 @@ def propagate_shot_bidirectional_motion_guided(
                 255.0,
             ).astype(np.uint8)
 
-    # 5. Gentle 3-tap flow-aligned temporal stabilization (reduces high-frequency pixel shimmer without blurring motion)
+    # 5. Gentle 3-tap flow-aligned temporal stabilization (using sharp reconstructed frames so zero VHS blur!)
     if temporal_stabilize and n >= 3:
+        fw_st = min(tw, 480)
+        fh_st = max(32, round(fw_st * th / float(tw)))
+        res_grays = [
+            cv2.resize(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), (fw_st, fh_st), interpolation=cv2.INTER_AREA)
+            for f in result
+        ]
+        dis = cv2.DISOpticalFlow.create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
         stabilized = [result[0].copy()]
         for t in range(1, n - 1):
             if t in norm_kfs:
                 stabilized.append(result[t].copy())
                 continue
-            f_prev, _ = _compute_pair_dis_flow_and_conf(wp_grays[t - 1], wp_grays[t], dis, smooth_sigma=smooth_sig)
-            f_next, _ = _compute_pair_dis_flow_and_conf(wp_grays[t + 1], wp_grays[t], dis, smooth_sigma=smooth_sig)
+            f_prev, c_prev = _compute_pair_dis_flow_and_conf(res_grays[t - 1], res_grays[t], dis, smooth_sigma=1.5)
+            f_next, c_next = _compute_pair_dis_flow_and_conf(res_grays[t + 1], res_grays[t], dis, smooth_sigma=1.5)
             prev_w = _warp_array(result[t - 1], _upscale_flow(f_prev, (th, tw)), interp=cv2.INTER_LINEAR).astype(np.float32)
             next_w = _warp_array(result[t + 1], _upscale_flow(f_next, (th, tw)), interp=cv2.INTER_LINEAR).astype(np.float32)
-            cur_f = result[t].astype(np.float32)
-            stab = 0.14 * prev_w + 0.72 * cur_f + 0.14 * next_w
+            cp = cv2.resize(c_prev, (tw, th), interpolation=cv2.INTER_LINEAR)[:, :, None] * 0.12
+            cn = cv2.resize(c_next, (tw, th), interpolation=cv2.INTER_LINEAR)[:, :, None] * 0.12
+            cc = 1.0 - cp - cn
+            stab = cp * prev_w + cc * result[t].astype(np.float32) + cn * next_w
             stabilized.append(np.clip(stab, 0.0, 255.0).astype(np.uint8))
         stabilized.append(result[-1].copy())
         result = stabilized
@@ -550,30 +705,39 @@ def build_side_by_side_comparison_video(
     if not cap_l.isOpened() or not cap_r.isOpened():
         raise RuntimeError(f"Failed opening comparison inputs: {left_video}, {right_video}")
 
-    frames: list[np.ndarray] = []
+    raw_l: list[np.ndarray] = []
+    raw_r: list[np.ndarray] = []
     try:
         while True:
             ok_l, fl = cap_l.read()
             ok_r, fr = cap_r.read()
             if not ok_l or not ok_r:
                 break
-            if crop_left_active:
-                fl = crop_active_widescreen_region(fl)
-            if crop_right_active:
-                fr = crop_active_widescreen_region(fr)
-            fl_r = cv2.resize(fl, (pw, ph), interpolation=cv2.INTER_AREA if fl.shape[1] > pw else cv2.INTER_LANCZOS4)
-            fr_r = cv2.resize(fr, (pw, ph), interpolation=cv2.INTER_AREA if fr.shape[1] > pw else cv2.INTER_LANCZOS4)
-            canvas = np.zeros((ph + hdr_h, pw * 2, 3), dtype=np.uint8)
-            canvas[:hdr_h, :pw] = (34, 30, 26)
-            canvas[:hdr_h, pw:] = (30, 40, 26)
-            cv2.putText(canvas, left_label, (10, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.58, (230, 235, 240), 1, cv2.LINE_AA)
-            cv2.putText(canvas, right_label, (pw + 10, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.58, (150, 245, 175), 1, cv2.LINE_AA)
-            canvas[hdr_h:, :pw] = fl_r
-            canvas[hdr_h:, pw:] = fr_r
-            frames.append(canvas)
+            raw_l.append(fl)
+            raw_r.append(fr)
     finally:
         cap_l.release()
         cap_r.release()
+
+    l_crop = detect_fixed_widescreen_crop_box(raw_l) if (crop_left_active and raw_l) else None
+    r_crop = detect_fixed_widescreen_crop_box(raw_r) if (crop_right_active and raw_r) else None
+
+    frames: list[np.ndarray] = []
+    for fl, fr in zip(raw_l, raw_r, strict=True):
+        if l_crop is not None:
+            fl = fl[l_crop[0] : l_crop[1], :]
+        if r_crop is not None:
+            fr = fr[r_crop[0] : r_crop[1], :]
+        fl_r = cv2.resize(fl, (pw, ph), interpolation=cv2.INTER_AREA if fl.shape[1] > pw else cv2.INTER_LANCZOS4)
+        fr_r = cv2.resize(fr, (pw, ph), interpolation=cv2.INTER_AREA if fr.shape[1] > pw else cv2.INTER_LANCZOS4)
+        canvas = np.zeros((ph + hdr_h, pw * 2, 3), dtype=np.uint8)
+        canvas[:hdr_h, :pw] = (34, 30, 26)
+        canvas[:hdr_h, pw:] = (30, 40, 26)
+        cv2.putText(canvas, left_label, (10, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.58, (230, 235, 240), 1, cv2.LINE_AA)
+        cv2.putText(canvas, right_label, (pw + 10, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.58, (150, 245, 175), 1, cv2.LINE_AA)
+        canvas[hdr_h:, :pw] = fl_r
+        canvas[hdr_h:, pw:] = fr_r
+        frames.append(canvas)
 
     return assemble_video_with_original_audio(
         frames_bgr=frames,

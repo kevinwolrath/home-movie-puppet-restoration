@@ -27,7 +27,7 @@ from puppet_restore.hybrid_reconstruct_30s import (
     assemble_video_with_original_audio,
     build_side_by_side_comparison_video,
     compute_workprint_fade_envelope,
-    crop_active_widescreen_region,
+    detect_fixed_widescreen_crop_box,
     propagate_shot_bidirectional_motion_guided,
     validate_30s_shot_plan,
     verify_video_deliverable,
@@ -39,19 +39,18 @@ def _decode_all_workprint_frames(workprint_mp4: Path, target_wh: tuple[int, int]
     cap = cv2.VideoCapture(str(workprint_mp4))
     if not cap.isOpened():
         raise RuntimeError(f"Failed opening workprint: {workprint_mp4}")
-    frames: list[np.ndarray] = []
-    tw, th = target_wh
+    raw_frames: list[np.ndarray] = []
     try:
         while True:
             ok, f = cap.read()
             if not ok:
                 break
-            cropped = crop_active_widescreen_region(f)
-            resized = cv2.resize(cropped, (tw, th), interpolation=cv2.INTER_LANCZOS4)
-            frames.append(resized)
+            raw_frames.append(f)
     finally:
         cap.release()
-    return frames
+    y0, y1 = detect_fixed_widescreen_crop_box(raw_frames)
+    tw, th = target_wh
+    return [cv2.resize(f[y0:y1, :], (tw, th), interpolation=cv2.INTER_LANCZOS4) for f in raw_frames]
 
 
 def _decode_master_range(master_mp4: Path, start_frame: int, count: int, target_wh: tuple[int, int]) -> list[np.ndarray]:
