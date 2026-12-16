@@ -30,3 +30,14 @@ def test_checkpoint_distinguishes_result_states() -> None:
     data = json.loads((ROOT / "checkpoints/CURRENT.json").read_text())
     assert set(data["result_categories"]) == {"approved", "provisional", "rejected", "experimental"}
     assert "CURRENT_STATE.md" in (ROOT / "AGENTS.md").read_text()
+
+
+def test_cloud_gpu_assessment_contract_is_frozen() -> None:
+    data = json.loads((ROOT / "docs/infrastructure/cloud-gpu-assessment-frozen-acceptance.json").read_text())
+    assert set(data["requirements"]) == {f"REQ-{number:02d}" for number in range(1, 11)}
+
+
+def test_cloud_gpu_assessment_covers_frozen_contract() -> None:
+    text = (ROOT / "docs/infrastructure/CLOUD_GPU_ASSESSMENT.md").read_text()
+    for heading in ("Current technique", "Portability", "RunPod GPU", "Financial protection", "Bounded benchmark"):
+        assert heading in text

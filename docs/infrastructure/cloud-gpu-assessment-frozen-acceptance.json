@@ -1,0 +1,15 @@
+{
+  "scope": "cloud-gpu-migration-assessment",
+  "requirements": {
+    "REQ-01": "Every active processing stage is mapped to its actual implementation.",
+    "REQ-02": "Models and external services are inventoried with available versions.",
+    "REQ-03": "Proprietary Gemini dependencies are distinct from local models.",
+    "REQ-04": "Every stage has a cloud portability assessment.",
+    "REQ-05": "Alternative models document compatibility and limits.",
+    "REQ-06": "GPU estimates identify VRAM, runtime, cost and assumptions.",
+    "REQ-07": "A bounded benchmark plan uses the existing quality baseline.",
+    "REQ-08": "Assessment does not invoke paid services, provision cloud, or modify restoration technique.",
+    "REQ-09": "Controller proposal is project-agnostic and agent-independent.",
+    "REQ-10": "Financial safeguards are independent of agent instructions."
+  }
+}
