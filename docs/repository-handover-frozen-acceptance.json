@@ -1,0 +1,15 @@
+{
+  "scope": "repository-consolidation",
+  "requirements": {
+    "REQ-01": "Standard handover files exist.",
+    "REQ-02": "Active technique is documented with scripts, workflows, models and dependencies.",
+    "REQ-03": "Superseded material is outside the default handover path.",
+    "REQ-04": "Sources, approved outputs and checkpoints are preserved.",
+    "REQ-05": "Active documentation references resolve or name an external resource.",
+    "REQ-06": "One current checkpoint and next task exist.",
+    "REQ-07": "Existing regression tests remain runnable.",
+    "REQ-08": "Handover files describe state, technique, execution and next task.",
+    "REQ-09": "Approved, provisional, rejected and experimental material is distinguished.",
+    "REQ-10": "No paid or cloud compute is initiated during consolidation."
+  }
+}

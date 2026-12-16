@@ -1,5 +1,14 @@
 # Agent instructions
 
+## Required handover read order
+
+Read `CURRENT_STATE.md`, `TECHNIQUE.md`, `NEXT_TASK.md`, and
+`checkpoints/CURRENT.json` before starting work.  These files are the
+authoritative current state.  Do not read archived experiments, tickets or
+previous agent conversations unless a documented defect requires them. Preserve
+approved checkpoints and update these files whenever meaningful progress
+changes state.
+
 Applies to every production and implementation agent. This is a creative restoration project, not a PR-driven software project. Work directly on main; commit meaningful checkpoints; no routine branches or PRs. Preserve existing work and functionality.
 
 Read docs/architecture.md and the active numbered issue. Freeze deterministic acceptance tests before implementation; no weakening, stubs, fake evidence or silent substitutions. Record requirement-mapped evidence in issue/run manifests. Source media is immutable; verify hashes, preserve workprint order, timing, original audio and provenance. Keep media, weights and secrets out of Git. No paid services or new external uploads without explicit authorization.

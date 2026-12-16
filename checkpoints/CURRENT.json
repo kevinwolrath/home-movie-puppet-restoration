@@ -1,0 +1,37 @@
+{
+  "checkpoint_id": "funeral-cloud-exp-06-shot04-r9",
+  "repository": "home-movie-puppet-restoration",
+  "git_commit": "a7aea7f",
+  "working_tree_note": "handover consolidation files added; project media and outputs remain ignored",
+  "active_technique": "TECHNIQUE.md",
+  "workflow_files": [
+    "scripts/run_shot03_and_30s_ebsynth.py",
+    "scripts/run_ebsynth_5s_benchmark.py",
+    "scripts/run_video_qc.py",
+    "scripts/assemble_hybrid_30s.py",
+    "src/puppet_restore/ebsynth_propagator.py",
+    "docs/hybrid-reconstruction-strategy.md"
+  ],
+  "reference_inputs": [
+    "projects/puppet-theatre/manifests/smoke-07-asset-registry.json",
+    "projects/puppet-theatre/outputs/smoke-08-funeral-poc",
+    "projects/puppet-theatre/sources",
+    "projects/puppet-theatre/references"
+  ],
+  "best_known_outputs": [
+    "projects/puppet-theatre/outputs/cloud-exp-06-autonomous-30s/qc_final_review/shot04_r9/shot04_r9_qc_report.json",
+    "projects/puppet-theatre/outputs/cloud-exp-06-autonomous-30s/qc_final_review/final_polish_qc_summary.json"
+  ],
+  "approval_status": "provisional_not_master_quality_or_owner_approved",
+  "known_defects": [
+    "Shot-04 max keyframe-jump ratio is closer to rejected calibration.",
+    "Flicker, texture and identity still require consecutive-frame visual review.",
+    "No automatic cloud/proprietary service execution is approved."
+  ],
+  "result_categories": {
+    "approved": "owner-approved only",
+    "provisional": "current source-guided candidate pending owner review",
+    "rejected": "non-improving local iteration retained as diagnostic evidence",
+    "experimental": "older direct/generated endpoint and research runs"
+  }
+}

@@ -1,0 +1,21 @@
+"""Frozen repository-handover assertions; do not weaken to pass."""
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).parents[1]
+
+
+def test_frozen_handover_contract() -> None:
+    data = json.loads((ROOT / "docs/repository-handover-frozen-acceptance.json").read_text())
+    assert set(data["requirements"]) == {f"REQ-{number:02d}" for number in range(1, 11)}
+
+
+def test_standard_handover_files_exist() -> None:
+    for relative in ("AGENTS.md", "CURRENT_STATE.md", "TECHNIQUE.md", "NEXT_TASK.md", "checkpoints/CURRENT.json", "archive/README.md"):
+        assert (ROOT / relative).is_file(), relative
+
+
+def test_checkpoint_workflows_exist() -> None:
+    data = json.loads((ROOT / "checkpoints/CURRENT.json").read_text())
+    for relative in data["workflow_files"]:
+        assert (ROOT / relative).exists(), relative
