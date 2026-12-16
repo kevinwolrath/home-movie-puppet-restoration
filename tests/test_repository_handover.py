@@ -19,3 +19,14 @@ def test_checkpoint_workflows_exist() -> None:
     data = json.loads((ROOT / "checkpoints/CURRENT.json").read_text())
     for relative in data["workflow_files"]:
         assert (ROOT / relative).exists(), relative
+
+
+def test_archive_and_active_inputs_are_preserved() -> None:
+    for relative in ("archive/techniques", "archive/experiments", "archive/documentation", "archive/tickets", "projects/puppet-theatre/sources", "projects/puppet-theatre/references"):
+        assert (ROOT / relative).is_dir(), relative
+
+
+def test_checkpoint_distinguishes_result_states() -> None:
+    data = json.loads((ROOT / "checkpoints/CURRENT.json").read_text())
+    assert set(data["result_categories"]) == {"approved", "provisional", "rejected", "experimental"}
+    assert "CURRENT_STATE.md" in (ROOT / "AGENTS.md").read_text()
