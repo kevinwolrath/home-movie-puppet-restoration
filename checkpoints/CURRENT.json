@@ -1,8 +1,9 @@
 {
   "checkpoint_id": "funeral-cloud-exp-06-shot04-r9",
   "repository": "home-movie-puppet-restoration",
-  "git_commit": "a7aea7f",
-  "working_tree_note": "handover consolidation files added; project media and outputs remain ignored",
+  "code_baseline_commit": "a7aea7f",
+  "handover_commit": "1329d72",
+  "working_tree_state_at_handover": "clean; project media and outputs remain ignored",
   "active_technique": "TECHNIQUE.md",
   "workflow_files": [
     "scripts/run_shot03_and_30s_ebsynth.py",
