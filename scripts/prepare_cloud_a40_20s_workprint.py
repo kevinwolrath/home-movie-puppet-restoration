@@ -392,8 +392,8 @@ def _load_retrieved_chunk(retrieved_dir: Path, expected_indices: list[int]) -> t
 
 def _assemble(output_dir: Path, segment_5s_retrieved: Path) -> dict[str, Any]:
     orig_30s = ROOT / "projects/puppet-theatre/outputs/smoke-06-funeral/original-30s.mp4"
-    smoke06_30s = ROOT / "projects/puppet-theatre/outputs/smoke-06-funeral/restored-30s.mp4"
-    ebsynth_30s = ROOT / "projects/puppet-theatre/outputs/cloud-exp-06-autonomous-30s/funeral_30s_ebsynth_master_integrated.mp4"
+    smoke06_30s = ROOT / "projects/puppet-theatre/outputs/smoke-06-funeral/reconstructed-30s.mp4"
+    ebsynth_30s = ROOT / "projects/puppet-theatre/outputs/cloud-exp-06-autonomous-30s/funeral_reconstructed_30s_ebsynth_1920x808.mp4"
     exp02_orig360 = next(
         (ROOT / "projects/puppet-theatre/outputs/cloud-exp-02-temporal-consistency").rglob("original_001208_f0360.png")
     )
@@ -475,9 +475,9 @@ def _assemble(output_dir: Path, segment_5s_retrieved: Path) -> dict[str, Any]:
     )
 
     req01 = verify_master_preservation_lossless(
-        lossless_video=lossless_30s,
-        expected_master_frames={fi: ebsynth_1920[fi] for fi in range(260)},
-        expected_modified_indices=set(range(260, 720)),
+        lossless_transition_path=lossless_30s,
+        expected_preserved_frames={fi: ebsynth_1920[fi] for fi in range(260)},
+        expected_modified_indices=list(range(260, 720)),
     )
     timing = {
         "restored_30s": verify_deliverable_timing_and_audio(mp4_30s, expected_frames=720, expected_fps=24, expected_size=(1920, 808)),
