@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "name": "dark-crystal-a40-5s-0010-0015",
+  "project": "examples",
+  "image": "pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime@sha256:c8268a92a69bd500f8be0e665b2630ee006dadaf7bfbc24249141b15ff622755",
+  "command": [
+    "python3",
+    "../inputs/cloud_a40_worker.py",
+    "--bundle",
+    "../inputs/work_bundle.tar",
+    "--output-dir",
+    ".",
+    "--require-cuda"
+  ],
+  "resources": {
+    "gpu_type": "NVIDIA A40",
+    "gpu_count": 1,
+    "container_disk_gb": 25,
+    "temp_volume_gb": 0
+  },
+  "limits": {
+    "max_runtime_minutes": 15,
+    "max_total_usd": "1.00",
+    "max_hourly_rate_usd": "0.75",
+    "startup_timeout_minutes": 10,
+    "max_output_mb": 120
+  },
+  "inputs": [
+    {
+      "path": "cloud_a40_worker.py",
+      "sha256": "<populated-by-prepare_cloud_a40_5s_experiment.py>",
+      "size_bytes": 0
+    },
+    {
+      "path": "work_bundle.tar",
+      "sha256": "<populated-by-prepare_cloud_a40_5s_experiment.py>",
+      "size_bytes": 0
+    }
+  ],
+  "outputs": [
+    {
+      "path": "restored_frames.tar",
+      "required": true
+    },
+    {
+      "path": "gpu_execution_report.json",
+      "required": true
+    }
+  ],
+  "checkpoints": null,
+  "model_cache": {
+    "download_gb": "0.05",
+    "persistent": false
+  },
+  "storage": {
+    "persistent": false
+  },
+  "env": {
+    "TORCH_HOME": "/job/work/torch_cache"
+  }
+}
