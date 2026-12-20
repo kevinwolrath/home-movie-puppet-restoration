@@ -111,7 +111,7 @@ def _prepare(output_dir: Path) -> dict[str, Any]:
             "--require-cuda",
         ],
         container_disk_gb=25,
-        max_output_mb=120,
+        max_output_mb=256,
         startup_timeout_minutes=10,
         env={"TORCH_HOME": "/job/work/torch_cache"},
     )

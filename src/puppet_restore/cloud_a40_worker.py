@@ -165,10 +165,10 @@ def _compute_raft_flows(
     bwd_flows: list[Any] = []
     occ_masks: list[Any] = []
 
-    with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.float16):
+    with torch.no_grad():
         prepped = [_prep(t) for t in wp_tensors]
         for i in range(n - 1):
-            # Batch forward (i -> i+1) and backward (i+1 -> i) in one GPU pass
+            # Batch forward (i -> i+1) and backward (i+1 -> i) in one GPU pass (pure FP32 on A40)
             im1 = torch.cat([prepped[i], prepped[i + 1]], dim=0)
             im2 = torch.cat([prepped[i + 1], prepped[i]], dim=0)
             flows = model(im1, im2, num_flow_updates=num_iters)[-1].float()
@@ -210,6 +210,8 @@ def _eval_patch_cost_gpu(
     *,
     patch_radius: int,
     weights: Any,
+    yy: Any | None = None,
+    xx: Any | None = None,
     temp_prior: Any | None = None,
     s_style: Any | None = None,
     w_temp: float = 0.0,
@@ -219,7 +221,7 @@ def _eval_patch_cost_gpu(
 
     _, _, h, w = t_guide.shape
     device = t_guide.device
-    # Use sparse-tapped 7x7 stencil (9 taps: center + 4 cardinal + 4 diagonal at radius r) for high speed & crisp 7x7 structure
+    # Use sparse-tapped 7x7 stencil (13 taps: center + cardinal + diagonal + half-radius) for high speed & crisp 7x7 structure
     r = patch_radius
     offsets = [
         (0, 0),
@@ -230,11 +232,12 @@ def _eval_patch_cost_gpu(
     # Flatten spatial dims [C, H*W]
     tg_flat = t_guide[0].view(t_guide.shape[1], h * w)
     sg_flat = s_guide[0].view(s_guide.shape[1], h * w)
-    yy, xx = torch.meshgrid(
-        torch.arange(h, device=device, dtype=torch.long),
-        torch.arange(w, device=device, dtype=torch.long),
-        indexing="ij",
-    )
+    if yy is None or xx is None:
+        yy, xx = torch.meshgrid(
+            torch.arange(h, device=device, dtype=torch.long),
+            torch.arange(w, device=device, dtype=torch.long),
+            indexing="ij",
+        )
     cost = torch.zeros((h, w), device=device, dtype=torch.float32)
     for dy, dx in offsets:
         ty = (yy + dy).clamp(0, h - 1)
@@ -279,17 +282,16 @@ def _patchmatch_single_gpu(
     gen.manual_seed(rng_seed)
 
     weights = torch.tensor([1.4, 0.9, 0.9, 3.4, 3.4, 2.5], device=device, dtype=torch.float32).view(6, 1, 1)
-    nnf_y = init_y.clamp(0, h - 1).long()
-    nnf_x = init_x.clamp(0, w - 1).long()
-    best_cost = _eval_patch_cost_gpu(
-        t_guide, s_guide, nnf_y, nnf_x, patch_radius=patch_radius, weights=weights,
-        temp_prior=temp_prior, s_style=s_style, w_temp=w_temp,
-    )
-
     yy, xx = torch.meshgrid(
         torch.arange(h, device=device, dtype=torch.long),
         torch.arange(w, device=device, dtype=torch.long),
         indexing="ij",
+    )
+    nnf_y = init_y.clamp(0, h - 1).long()
+    nnf_x = init_x.clamp(0, w - 1).long()
+    best_cost = _eval_patch_cost_gpu(
+        t_guide, s_guide, nnf_y, nnf_x, patch_radius=patch_radius, weights=weights,
+        yy=yy, xx=xx, temp_prior=temp_prior, s_style=s_style, w_temp=w_temp,
     )
 
     def _try_candidate(cand_y: Any, cand_x: Any, hysteresis: float = 1.0) -> None:
@@ -298,7 +300,7 @@ def _patchmatch_single_gpu(
         cx = cand_x.clamp(0, w - 1)
         c = _eval_patch_cost_gpu(
             t_guide, s_guide, cy, cx, patch_radius=patch_radius, weights=weights,
-            temp_prior=temp_prior, s_style=s_style, w_temp=w_temp,
+            yy=yy, xx=xx, temp_prior=temp_prior, s_style=s_style, w_temp=w_temp,
         )
         better = c < (best_cost * hysteresis)
         nnf_y = torch.where(better, cy, nnf_y)
@@ -348,17 +350,21 @@ def _propagate_from_keyframe_gpu(
     fwd_flows: list[Any],
     bwd_flows: list[Any],
     *,
+    min_idx: int = 0,
+    max_idx: int | None = None,
     scales: tuple[float, ...] = (0.125, 0.25, 0.5, 1.0),
     patch_radius: int = 3,
     iters: int = 6,
     w_temp: float = 2.0,
     seed: int = 2026,
 ) -> tuple[list[Any], list[Any]]:
-    """Propagate keyframe appearance bidirectionally across the whole clip at full 1920x808 on CUDA."""
+    """Propagate keyframe appearance bidirectionally across [min_idx, max_idx] at full 1920x808 on CUDA."""
     import torch
     import torch.nn.functional as F
 
     n = len(wp_frames)
+    lo = max(0, min_idx)
+    hi = n - 1 if max_idx is None else min(n - 1, max_idx)
     _, _, full_h, full_w = wp_frames[0].shape
     device = wp_frames[0].device
 
@@ -443,8 +449,8 @@ def _propagate_from_keyframe_gpu(
             results[idx] = synth
             err_maps[idx] = cost.unsqueeze(0).unsqueeze(0)
 
-    _step_chain(list(range(kf_idx + 1, n)), direction=1)
-    _step_chain(list(range(kf_idx - 1, -1, -1)), direction=-1)
+    _step_chain(list(range(kf_idx + 1, hi + 1)), direction=1)
+    _step_chain(list(range(kf_idx - 1, lo - 1, -1)), direction=-1)
     return results, err_maps
 
 
@@ -570,6 +576,7 @@ def run_worker(bundle_path: Path, output_dir: Path, *, require_cuda: bool) -> di
             kfs_local[idx_to_local[gi]] = _load_png_tensor(rel_path)
 
     t_load = time.perf_counter() - t_load0
+    print(f"[stage 0/4] loaded {len(wp_tensors)} guides + {len(kfs_local)} keyframes on {device} in {t_load:.1f}s", flush=True)
 
     # Harmonize any dim early keyframe (e.g. f=296) cleanly to the authoritative master-matched anchor (f=360)
     anchor_local = idx_to_local[int(meta["authoritative_anchor_frame"])]
@@ -584,22 +591,28 @@ def run_worker(bundle_path: Path, output_dir: Path, *, require_cuda: bool) -> di
         wp_tensors, flow_wh=(1024, 432), num_iters=20
     )
     t_flow = time.perf_counter() - t_flow0
+    print(f"[stage 1/4] {raft_model_id} optical flow done in {t_flow:.1f}s", flush=True)
 
-    # Stage 2: Full-HD 1920x808 4-scale CUDA PatchMatch from every approved keyframe + smooth fusion
+    # Stage 2: Full-HD 1920x808 4-scale CUDA PatchMatch bounded to each keyframe's bracketing span
     t_pm0 = time.perf_counter()
     sorted_kfs = sorted(kfs_local.keys())
+    n_total = len(wp_tensors)
     per_kf_frames: dict[int, list[Any]] = {}
     per_kf_errs: dict[int, list[Any]] = {}
-    for kf_li in sorted_kfs:
+    for pos, kf_li in enumerate(sorted_kfs):
+        span_lo = 0 if pos == 0 else sorted_kfs[pos - 1]
+        span_hi = (n_total - 1) if pos == len(sorted_kfs) - 1 else sorted_kfs[pos + 1]
+        tk0 = time.perf_counter()
         res_k, err_k = _propagate_from_keyframe_gpu(
             wp_tensors, kf_li, kfs_local[kf_li], fwd_flows, bwd_flows,
+            min_idx=span_lo, max_idx=span_hi,
             scales=(0.125, 0.25, 0.5, 1.0), patch_radius=3, iters=6, w_temp=2.0, seed=2026 + kf_li,
         )
         per_kf_frames[kf_li] = res_k
         per_kf_errs[kf_li] = err_k
+        print(f"[stage 2/4] PatchMatch kf_local={kf_li} span=[{span_lo}..{span_hi}] done in {time.perf_counter() - tk0:.1f}s", flush=True)
 
     # Error-weighted + smooth temporal cosine fusion across keyframes (eliminates keyframe pops!)
-    n_total = len(wp_tensors)
     fused_frames: list[Any] = []
     for i in range(n_total):
         if i in per_kf_frames:
@@ -633,6 +646,7 @@ def run_worker(bundle_path: Path, output_dir: Path, *, require_cuda: bool) -> di
         fade_envelope=fade_env, master_grain_sigma=0.011, unsharp_amount=0.22, seed=2026,
     )
     t_stab = time.perf_counter() - t_stab0
+    print(f"[stage 3/4] RAFT temporal stabilization + grain done in {t_stab:.1f}s", flush=True)
 
     # 4. Write lossless restored PNGs into one SHA-256-verified archive for reliable transfer
     t_save0 = time.perf_counter()
@@ -643,7 +657,7 @@ def run_worker(bundle_path: Path, output_dir: Path, *, require_cuda: bool) -> di
             li = idx_to_local[gi]
             arr = (final_frames[li][0].permute(1, 2, 0).detach().cpu().numpy() * 255.0 + 0.5).clip(0, 255).astype(np.uint8)
             buf = io.BytesIO()
-            Image.fromarray(arr, mode="RGB").save(buf, format="PNG", compress_level=3)
+            Image.fromarray(arr, mode="RGB").save(buf, format="PNG", compress_level=6)
             png_bytes = buf.getvalue()
             name = f"frame_{gi:04d}.png"
             frame_hashes[name] = _sha256_bytes(png_bytes)
@@ -651,6 +665,7 @@ def run_worker(bundle_path: Path, output_dir: Path, *, require_cuda: bool) -> di
             info.size = len(png_bytes)
             tf.addfile(info, io.BytesIO(png_bytes))
     t_save = time.perf_counter() - t_save0
+    print(f"[stage 4/4] packed {len(out_indices)} lossless PNGs ({out_tar.stat().st_size / 1e6:.1f} MB) in {t_save:.1f}s", flush=True)
 
     if cuda_available:
         torch.cuda.synchronize(device)

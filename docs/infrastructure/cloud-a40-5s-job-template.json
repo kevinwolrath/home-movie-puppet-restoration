@@ -23,7 +23,7 @@
     "max_total_usd": "1.00",
     "max_hourly_rate_usd": "0.75",
     "startup_timeout_minutes": 10,
-    "max_output_mb": 120
+    "max_output_mb": 256
   },
   "inputs": [
     {
