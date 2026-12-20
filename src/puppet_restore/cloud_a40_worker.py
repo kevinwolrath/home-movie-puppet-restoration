@@ -22,6 +22,7 @@ immediately rather than silently falling back to CPU.
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import io
 import json
@@ -107,10 +108,10 @@ def _extract_guide_gpu(rgb: Any, target_hw: tuple[int, int]) -> Any:
 
     lab = _rgb_to_lab_approx_gpu(x_s)
     l_raw = lab[:, 0:1]
-    # Local contrast normalization (CUDA replacement for CLAHE)
+    # Local contrast normalization (CUDA replacement for CLAHE); 0.035 floor keeps dark rear/stone edges crisp
     l_mean = F.avg_pool2d(F.pad(l_raw, (8, 8, 8, 8), mode="reflect"), kernel_size=17, stride=1)
     l_var = F.avg_pool2d(F.pad((l_raw - l_mean) ** 2, (8, 8, 8, 8), mode="reflect"), kernel_size=17, stride=1)
-    l_loc = ((l_raw - l_mean) / (torch.sqrt(l_var + 1e-4) + 0.08) * 0.25 + 0.5).clamp(0.0, 1.0)
+    l_loc = ((l_raw - l_mean) / (torch.sqrt(l_var + 1e-4) + 0.035) * 0.25 + 0.5).clamp(0.0, 1.0)
 
     sx = torch.tensor([[-1.0, 0.0, 1.0], [-2.0, 0.0, 2.0], [-1.0, 0.0, 1.0]], device=x.device, dtype=x.dtype).view(1, 1, 3, 3) / 4.0
     sy = sx.transpose(-1, -2)
@@ -259,9 +260,13 @@ def _eval_patch_cost_gpu(
         cost = cost + torch.sum(weights * (diff * diff), dim=0)
     cost = cost / float(len(offsets))
 
+    # Luminance-coherence barrier: prevents bright flame pixels from pulling dark edge patches (eliminates specks)
+    s_idx0 = nnf_y.clamp(0, h - 1) * w + nnf_x.clamp(0, w - 1)
+    l_barrier = (t_guide[0, 5] - sg_flat[5, s_idx0]).abs()
+    cost = cost + 14.0 * ((l_barrier - 0.18).clamp(min=0.0) ** 2)
+
     if temp_prior is not None and s_style is not None and w_temp > 0.0:
         ss_flat = s_style[0].reshape(3, h * w)
-        s_idx0 = nnf_y.clamp(0, h - 1) * w + nnf_x.clamp(0, w - 1)
         sampled = ss_flat[:, s_idx0]
         tdiff = sampled - temp_prior[0]
         cost = cost + w_temp * torch.mean(tdiff * tdiff, dim=0)
@@ -290,7 +295,7 @@ def _patchmatch_single_gpu(
     gen = torch.Generator(device=device)
     gen.manual_seed(rng_seed)
 
-    weights = torch.tensor([1.4, 0.9, 0.9, 3.4, 3.4, 2.5], device=device, dtype=torch.float32).view(6, 1, 1)
+    weights = torch.tensor([1.5, 0.9, 0.9, 3.6, 3.6, 3.4], device=device, dtype=torch.float32).view(6, 1, 1)
     yy, xx = torch.meshgrid(
         torch.arange(h, device=device, dtype=torch.long),
         torch.arange(w, device=device, dtype=torch.long),
@@ -326,12 +331,12 @@ def _patchmatch_single_gpu(
                 # Shift candidate by (-dy, -dx) to preserve coherent local offset
                 _try_candidate(nnf_y[ny, nx] - dy, nnf_x[ny, nx] - dx, hysteresis=0.995)
 
-        # Multi-radius random search bounded within max_radius_px
+        # Multi-radius random search bounded within max_radius_px (gentle 0.985 hysteresis preserves dark-region motion)
         rad = max(2, max_radius_px // (2 ** min(it, 3)))
         while rad >= 1:
             ry = torch.randint(-rad, rad + 1, (h, w), generator=gen, device=device)
             rx = torch.randint(-rad, rad + 1, (h, w), generator=gen, device=device)
-            _try_candidate(nnf_y + ry, nnf_x + rx, hysteresis=0.94)
+            _try_candidate(nnf_y + ry, nnf_x + rx, hysteresis=0.985)
             rad //= 2
 
     # Crisp error-weighted 3x3 overlapping patch voting synthesis
@@ -444,13 +449,17 @@ def _propagate_from_keyframe_gpu(
                         * scale_x
                     ).round()
 
-                level_iters = 3 if li == len(scales) - 1 else 4
-                level_rad = 8 if li == len(scales) - 1 else max(4, int(round(28 * sc)))
+                is_full = li == len(scales) - 1
+                level_iters = 3 if is_full else 4
+                level_rad = 10 if is_full else max(6, int(round(36 * sc)))
+                # Scale-adaptive temporal weight: coarse scales track full source motion even in dark ROIs;
+                # full scale preserves fine temporal texture stability without freezing rear silhouettes.
+                level_w_temp = min(w_temp, 0.95) if is_full else min(w_temp * 0.55, 0.55)
                 synth, nnf_y_sc, nnf_x_sc, cost = _patchmatch_single_gpu(
                     tg, s_guides[sc], s_styles[sc],
                     init_y=init_y, init_x=init_x, temp_prior=tp,
                     patch_radius=patch_radius if sc >= 0.5 else 2,
-                    iters=level_iters, w_temp=w_temp, max_radius_px=level_rad,
+                    iters=level_iters, w_temp=level_w_temp, max_radius_px=level_rad,
                     rng_seed=seed + idx * 31 + li * 7,
                 )
             prev_nnf_y = nnf_y_sc
@@ -499,8 +508,8 @@ def _raft_temporal_stabilize_and_grade_gpu(
             fl = _scale_flow(bwd_flows[i - 1], (h, w))
             occ = F.interpolate(occ_masks[i - 1].float(), size=(h, w), mode="bilinear", align_corners=False)
             warped = _warp_gpu(frames[i - 1], fl)
-            photo = torch.exp(-((torch.mean(torch.abs(warped - cur), dim=1, keepdim=True) / 0.09) ** 2))
-            wt = 0.42 * occ * photo
+            photo = torch.exp(-((torch.mean(torch.abs(warped - cur), dim=1, keepdim=True) / 0.06) ** 2))
+            wt = 0.30 * occ * photo
             acc = acc + wt * warped
             wsum = wsum + wt
 
@@ -509,8 +518,8 @@ def _raft_temporal_stabilize_and_grade_gpu(
             fl = _scale_flow(fwd_flows[i], (h, w))
             occ = F.interpolate(occ_masks[i].float(), size=(h, w), mode="bilinear", align_corners=False)
             warped = _warp_gpu(frames[i + 1], fl)
-            photo = torch.exp(-((torch.mean(torch.abs(warped - cur), dim=1, keepdim=True) / 0.09) ** 2))
-            wt = 0.42 * occ * photo
+            photo = torch.exp(-((torch.mean(torch.abs(warped - cur), dim=1, keepdim=True) / 0.06) ** 2))
+            wt = 0.30 * occ * photo
             acc = acc + wt * warped
             wsum = wsum + wt
 
@@ -597,12 +606,13 @@ def run_worker(bundle_path: Path, output_dir: Path, *, require_cuda: bool) -> di
     t_load = time.perf_counter() - t_load0
     print(f"[stage 0/4] loaded {len(wp_tensors)} guides + {len(kfs_local)} keyframes on {device} in {t_load:.1f}s", flush=True)
 
-    # Harmonize any dim early keyframe (e.g. f=296) cleanly to the authoritative master-matched anchor (f=360)
-    anchor_local = idx_to_local[int(meta["authoritative_anchor_frame"])]
-    anchor_kf = kfs_local[anchor_local]
-    for li in sorted(kfs_local):
-        if li != anchor_local:
-            kfs_local[li] = _match_exposure_to_anchor_gpu(kfs_local[li], anchor_kf, strength=0.85)
+    # Optionally harmonize dim early keyframes (e.g. Shot 03 f=296) to the authoritative master-matched anchor
+    if meta.get("harmonize_keyframes", True):
+        anchor_local = idx_to_local[int(meta["authoritative_anchor_frame"])]
+        anchor_kf = kfs_local[anchor_local]
+        for li in sorted(kfs_local):
+            if li != anchor_local:
+                kfs_local[li] = _match_exposure_to_anchor_gpu(kfs_local[li], anchor_kf, strength=0.85)
 
     # Stage 1: Neural RAFT-Large optical flow on CUDA
     t_flow0 = time.perf_counter()
@@ -631,13 +641,22 @@ def run_worker(bundle_path: Path, output_dir: Path, *, require_cuda: bool) -> di
         per_kf_errs[kf_li] = err_k
         print(f"[stage 2/4] PatchMatch kf_local={kf_li} span=[{span_lo}..{span_hi}] done in {time.perf_counter() - tk0:.1f}s", flush=True)
 
-    # Error-weighted + smooth temporal cosine fusion across keyframes (eliminates keyframe pops!)
+    # Laplacian Frequency-Split Keyframe Fusion:
+    # - Smooth temporal + error-gated blend on low-frequency illumination/colour (zero keyframe pops!)
+    # - Sharp winner-take-all on high-frequency detail (eliminates mid-interval double-image blur!)
+    import torch.nn.functional as F
+
+    g5 = torch.tensor([1.0, 4.0, 6.0, 4.0, 1.0], device=device, dtype=torch.float32) / 16.0
+    g5_2d = (g5[:, None] * g5[None, :]).view(1, 1, 5, 5).repeat(3, 1, 1, 1)
+
+    def _lowpass5(t: Any) -> Any:
+        return F.conv2d(F.pad(t, (2, 2, 2, 2), mode="reflect"), g5_2d, groups=3)
+
     fused_frames: list[Any] = []
     for i in range(n_total):
         if i in per_kf_frames:
             fused_frames.append(kfs_local[i])
             continue
-        # Find bracketing keyframes
         left_kfs = [k for k in sorted_kfs if k < i]
         right_kfs = [k for k in sorted_kfs if k > i]
         if left_kfs and right_kfs:
@@ -647,9 +666,22 @@ def run_worker(bundle_path: Path, output_dir: Path, *, require_cuda: bool) -> di
             t_wr = 1.0 - t_wl
             el = per_kf_errs[kl][i]
             er = per_kf_errs[kr][i]
-            wl = (t_wl ** 1.5) * torch.exp((-2.4 * el).clamp(min=-12.0, max=0.0))
-            wr = (t_wr ** 1.5) * torch.exp((-2.4 * er).clamp(min=-12.0, max=0.0))
-            frame = ((wl * per_kf_frames[kl][i] + wr * per_kf_frames[kr][i]) / (wl + wr).clamp(min=1e-6)).clamp(0.0, 1.0)
+            # Low-frequency smooth weight
+            wl_lo = (t_wl ** 2.0) * torch.exp((-4.0 * el).clamp(min=-14.0, max=0.0))
+            wr_lo = (t_wr ** 2.0) * torch.exp((-4.0 * er).clamp(min=-14.0, max=0.0))
+            fl_img = per_kf_frames[kl][i]
+            fr_img = per_kf_frames[kr][i]
+            lo_l = _lowpass5(fl_img)
+            lo_r = _lowpass5(fr_img)
+            hi_l = fl_img - lo_l
+            hi_r = fr_img - lo_r
+            lo_blend = (wl_lo * lo_l + wr_lo * lo_r) / (wl_lo + wr_lo).clamp(min=1e-6)
+            # High-frequency crisp selection (steep sharpness-preserving sigmoid around error+time dominance)
+            score_l = torch.log(wl_lo.clamp(min=1e-8))
+            score_r = torch.log(wr_lo.clamp(min=1e-8))
+            hi_alpha = torch.sigmoid(4.0 * (score_l - score_r))
+            hi_pick = hi_alpha * hi_l + (1.0 - hi_alpha) * hi_r
+            frame = (lo_blend + hi_pick).clamp(0.0, 1.0)
             fused_frames.append(frame)
         elif left_kfs:
             fused_frames.append(per_kf_frames[left_kfs[-1]][i])
@@ -667,19 +699,26 @@ def run_worker(bundle_path: Path, output_dir: Path, *, require_cuda: bool) -> di
     t_stab = time.perf_counter() - t_stab0
     print(f"[stage 3/4] RAFT temporal stabilization + grain done in {t_stab:.1f}s", flush=True)
 
-    # 4. Write lossless restored PNGs into one SHA-256-verified archive for reliable transfer
+    # 4. Write lossless restored PNGs in parallel threads into one deterministic SHA-256-verified tar archive
     t_save0 = time.perf_counter()
     out_tar = output_dir / "restored_frames.tar"
     frame_hashes: dict[str, str] = {}
+
+    def _encode_one(gi: int) -> tuple[str, bytes, str]:
+        li = idx_to_local[gi]
+        arr = (final_frames[li][0].permute(1, 2, 0).detach().cpu().numpy() * 255.0 + 0.5).clip(0, 255).astype(np.uint8)
+        buf = io.BytesIO()
+        Image.fromarray(arr, mode="RGB").save(buf, format="PNG", compress_level=6)
+        png_bytes = buf.getvalue()
+        return f"frame_{gi:04d}.png", png_bytes, _sha256_bytes(png_bytes)
+
+    max_workers = min(8, os.cpu_count() or 4)
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        encoded = list(pool.map(_encode_one, out_indices))
+
     with tarfile.open(out_tar, "w") as tf:
-        for gi in out_indices:
-            li = idx_to_local[gi]
-            arr = (final_frames[li][0].permute(1, 2, 0).detach().cpu().numpy() * 255.0 + 0.5).clip(0, 255).astype(np.uint8)
-            buf = io.BytesIO()
-            Image.fromarray(arr, mode="RGB").save(buf, format="PNG", compress_level=6)
-            png_bytes = buf.getvalue()
-            name = f"frame_{gi:04d}.png"
-            frame_hashes[name] = _sha256_bytes(png_bytes)
+        for name, png_bytes, digest in encoded:
+            frame_hashes[name] = digest
             info = tarfile.TarInfo(name=name)
             info.size = len(png_bytes)
             tf.addfile(info, io.BytesIO(png_bytes))
@@ -704,7 +743,7 @@ def run_worker(bundle_path: Path, output_dir: Path, *, require_cuda: bool) -> di
         "device_name": dev_name,
         "cuda_version": cuda_ver,
         "torch_version": torch.__version__,
-        "model_id": f"{raft_model_id}+cuda_patchmatch_1920x808_4scale_7x7",
+        "model_id": f"{raft_model_id}+cuda_patchmatch_v2_1920x808_4scale_7x7_laplacian_fusion",
         "peak_vram_allocated_mb": peak_alloc_mb,
         "peak_vram_reserved_mb": peak_res_mb,
         "runtime_seconds": total_s,
