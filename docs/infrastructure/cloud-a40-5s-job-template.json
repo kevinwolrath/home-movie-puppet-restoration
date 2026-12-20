@@ -9,7 +9,7 @@
     "--bundle",
     "../inputs/work_bundle.tar",
     "--output-dir",
-    ".",
+    "../outputs",
     "--require-cuda"
   ],
   "resources": {

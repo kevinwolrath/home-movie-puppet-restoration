@@ -417,6 +417,7 @@ def prepare_5s_work_bundle(
     active_range: tuple[int, int] = (260, 359),
     right_anchor_frame: int = 360,
     fade_end_frame: int = 300,
+    raft_weights_path: Path | None = None,
 ) -> dict[str, Any]:
     """Pack ECC-aligned full-bleed 1920x808 workprint frames, fade envelope, and approved keyframes into work_bundle.tar."""
     from scripts.run_shot03_and_30s_ebsynth import (
@@ -484,6 +485,14 @@ def prepare_5s_work_bundle(
             ti.size = len(raw_bytes)
             tf.addfile(ti, io.BytesIO(raw_bytes))
 
+        bundled_raft_rel: str | None = None
+        if raft_weights_path is not None and Path(raft_weights_path).is_file():
+            w_bytes = Path(raft_weights_path).read_bytes()
+            bundled_raft_rel = "weights/raft_large_C_T_SKHT_V2-ff5fadd5.pth"
+            ti = tarfile.TarInfo(name=bundled_raft_rel)
+            ti.size = len(w_bytes)
+            tf.addfile(ti, io.BytesIO(w_bytes))
+
         meta = {
             "workprint_guide_frame_indices": guide_indices,
             "output_frame_indices": out_indices,
@@ -493,6 +502,7 @@ def prepare_5s_work_bundle(
             "source_keyframe_sha256": kf_sha256,
             "ecc_affine_matrix": m_full.tolist(),
             "source_workprint_sha256": compute_sha256(workprint_30s),
+            "bundled_raft_weights": bundled_raft_rel,
         }
         meta_bytes = (json.dumps(meta, indent=2, sort_keys=True) + "\n").encode("utf-8")
         ti = tarfile.TarInfo(name="bundle_meta.json")

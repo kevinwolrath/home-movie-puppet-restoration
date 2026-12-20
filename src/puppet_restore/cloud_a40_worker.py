@@ -30,6 +30,7 @@ import os
 import sys
 import tarfile
 import time
+import traceback
 from pathlib import Path
 from typing import Any
 
@@ -77,8 +78,8 @@ def _match_exposure_to_anchor_gpu(kf_rgb: Any, anchor_rgb: Any, strength: float 
     ma = la > 0.02
     if int(mk.sum()) < 100 or int(ma.sum()) < 100:
         return kf_rgb
-    med_k = float(torch.quantile(lk[mk], 0.50).item())
-    med_a = float(torch.quantile(la[ma], 0.50).item())
+    med_k = float(torch.median(lk[mk]).item())
+    med_a = float(torch.median(la[ma]).item())
     if med_k < 1e-3:
         return kf_rgb
     gain = max(0.80, min(1.45, 1.0 + strength * ((med_a / med_k) - 1.0)))
@@ -140,6 +141,7 @@ def _compute_raft_flows(
     *,
     flow_wh: tuple[int, int] = (1024, 432),
     num_iters: int = 20,
+    bundled_weights_bytes: bytes | None = None,
 ) -> tuple[list[Any], list[Any], list[Any], str]:
     """Compute bidirectional RAFT-Large neural optical flow and forward-backward occlusion masks on CUDA."""
     import torch
@@ -148,8 +150,15 @@ def _compute_raft_flows(
 
     device = wp_tensors[0].device
     weights = Raft_Large_Weights.DEFAULT
-    model_id = f"torchvision:raft_large:{weights.name}"
-    model = raft_large(weights=weights, progress=False).to(device).eval()
+    if bundled_weights_bytes is not None:
+        model_id = f"torchvision:raft_large:{weights.name}:bundled"
+        model = raft_large(weights=None, progress=False)
+        state = torch.load(io.BytesIO(bundled_weights_bytes), map_location="cpu", weights_only=True)
+        model.load_state_dict(state)
+        model = model.to(device).eval()
+    else:
+        model_id = f"torchvision:raft_large:{weights.name}"
+        model = raft_large(weights=weights, progress=False).to(device).eval()
 
     fw, fh = flow_wh
     # Ensure divisible by 8 for RAFT
@@ -230,8 +239,8 @@ def _eval_patch_cost_gpu(
         (-(r // 2), 0), (r // 2, 0), (0, -(r // 2)), (0, r // 2),
     ]
     # Flatten spatial dims [C, H*W]
-    tg_flat = t_guide[0].view(t_guide.shape[1], h * w)
-    sg_flat = s_guide[0].view(s_guide.shape[1], h * w)
+    tg_flat = t_guide[0].reshape(t_guide.shape[1], h * w)
+    sg_flat = s_guide[0].reshape(s_guide.shape[1], h * w)
     if yy is None or xx is None:
         yy, xx = torch.meshgrid(
             torch.arange(h, device=device, dtype=torch.long),
@@ -251,7 +260,7 @@ def _eval_patch_cost_gpu(
     cost = cost / float(len(offsets))
 
     if temp_prior is not None and s_style is not None and w_temp > 0.0:
-        ss_flat = s_style[0].view(3, h * w)
+        ss_flat = s_style[0].reshape(3, h * w)
         s_idx0 = nnf_y.clamp(0, h - 1) * w + nnf_x.clamp(0, w - 1)
         sampled = ss_flat[:, s_idx0]
         tdiff = sampled - temp_prior[0]
@@ -326,7 +335,7 @@ def _patchmatch_single_gpu(
             rad //= 2
 
     # Crisp error-weighted 3x3 overlapping patch voting synthesis
-    ss_flat = s_style[0].view(3, h * w)
+    ss_flat = s_style[0].reshape(3, h * w)
     out = torch.zeros((3, h, w), device=device, dtype=torch.float32)
     w_sum = torch.zeros((1, h, w), device=device, dtype=torch.float32)
     inv_temp = 1.0 / 0.025
@@ -563,7 +572,7 @@ def run_worker(bundle_path: Path, output_dir: Path, *, require_cuda: bool) -> di
                 raise FileNotFoundError(f"Missing {member_name} in {bundle_path}")
             im = Image.open(io.BytesIO(f.read())).convert("RGB")
             arr = np.asarray(im, dtype=np.float32) / 255.0
-            return torch.from_numpy(arr).permute(2, 0, 1).unsqueeze(0).to(device)
+            return torch.from_numpy(arr).permute(2, 0, 1).unsqueeze(0).contiguous().to(device)
 
         wp_indices: list[int] = list(meta["workprint_guide_frame_indices"])
         out_indices: list[int] = list(meta["output_frame_indices"])
@@ -574,6 +583,13 @@ def run_worker(bundle_path: Path, output_dir: Path, *, require_cuda: bool) -> di
         for gi_str, rel_path in meta["keyframes"].items():
             gi = int(gi_str)
             kfs_local[idx_to_local[gi]] = _load_png_tensor(rel_path)
+
+        bundled_raft: bytes | None = None
+        raft_rel = meta.get("bundled_raft_weights")
+        if raft_rel:
+            rf = tf.extractfile(raft_rel)
+            if rf is not None:
+                bundled_raft = rf.read()
 
     t_load = time.perf_counter() - t_load0
     print(f"[stage 0/4] loaded {len(wp_tensors)} guides + {len(kfs_local)} keyframes on {device} in {t_load:.1f}s", flush=True)
@@ -588,7 +604,7 @@ def run_worker(bundle_path: Path, output_dir: Path, *, require_cuda: bool) -> di
     # Stage 1: Neural RAFT-Large optical flow on CUDA
     t_flow0 = time.perf_counter()
     fwd_flows, bwd_flows, occ_masks, raft_model_id = _compute_raft_flows(
-        wp_tensors, flow_wh=(1024, 432), num_iters=20
+        wp_tensors, flow_wh=(1024, 432), num_iters=20, bundled_weights_bytes=bundled_raft
     )
     t_flow = time.perf_counter() - t_flow0
     print(f"[stage 1/4] {raft_model_id} optical flow done in {t_flow:.1f}s", flush=True)
@@ -711,13 +727,20 @@ def run_worker(bundle_path: Path, output_dir: Path, *, require_cuda: bool) -> di
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="CUDA NVIDIA A40 restoration worker (REQ-08).")
     parser.add_argument("--bundle", type=Path, required=True, help="Input work_bundle.tar path.")
-    parser.add_argument("--output-dir", type=Path, required=True, help="Output directory for restored_frames.tar and report.")
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=Path(os.environ.get("CGC_OUTPUTS", ".")),
+        help="Output directory for restored_frames.tar and report (defaults to $CGC_OUTPUTS).",
+    )
     parser.add_argument("--require-cuda", action="store_true", help="Fail closed if CUDA is unavailable (required for cloud runs).")
     args = parser.parse_args(argv)
     try:
         report = run_worker(args.bundle, args.output_dir, require_cuda=args.require_cuda)
     except Exception as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
+        print(f"ERROR: {exc}", file=sys.stderr, flush=True)
+        traceback.print_exc(file=sys.stderr)
+        sys.stderr.flush()
         return 2
     print(json.dumps({
         "status": "OK",

@@ -82,6 +82,7 @@ def _prepare(output_dir: Path) -> dict[str, Any]:
     worker_staged = inputs_dir / "cloud_a40_worker.py"
     shutil.copy2(worker_src, worker_staged)
 
+    cached_raft = Path.home() / ".cache" / "torch" / "hub" / "checkpoints" / "raft_large_C_T_SKHT_V2-ff5fadd5.pth"
     bundle_info = prepare_5s_work_bundle(
         workprint_30s=orig_30s,
         exp02_orig360_ref=exp02_orig360,
@@ -90,6 +91,7 @@ def _prepare(output_dir: Path) -> dict[str, Any]:
         active_range=(260, 359),
         right_anchor_frame=360,
         fade_end_frame=300,
+        raft_weights_path=cached_raft if cached_raft.is_file() else None,
     )
 
     job_spec = build_a40_restoration_job_spec(
@@ -107,7 +109,7 @@ def _prepare(output_dir: Path) -> dict[str, Any]:
             "--bundle",
             "../inputs/work_bundle.tar",
             "--output-dir",
-            ".",
+            "../outputs",
             "--require-cuda",
         ],
         container_disk_gb=25,
