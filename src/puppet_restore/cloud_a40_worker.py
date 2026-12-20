@@ -231,13 +231,12 @@ def _eval_patch_cost_gpu(
 
     _, _, h, w = t_guide.shape
     device = t_guide.device
-    # Use sparse-tapped 7x7 stencil (13 taps: center + cardinal + diagonal + half-radius) for high speed & crisp 7x7 structure
+    # 9-tap 7x7 stencil (center + 4 cardinal + 4 diagonal at radius r) for crisp 7x7 structure & fast CUDA dispatch
     r = patch_radius
     offsets = [
         (0, 0),
         (-r, 0), (r, 0), (0, -r), (0, r),
         (-r, -r), (-r, r), (r, -r), (r, r),
-        (-(r // 2), 0), (r // 2, 0), (0, -(r // 2)), (0, r // 2),
     ]
     # Flatten spatial dims [C, H*W]
     tg_flat = t_guide[0].reshape(t_guide.shape[1], h * w)
@@ -317,7 +316,7 @@ def _patchmatch_single_gpu(
         nnf_x = torch.where(better, cx, nnf_x)
         best_cost = torch.where(better, c, best_cost)
 
-    jump_steps = [8, 4, 2, 1]
+    jump_steps = [4, 2, 1]
     for it in range(iters):
         for step in jump_steps:
             # 4-neighbor jump flood propagation
@@ -445,8 +444,8 @@ def _propagate_from_keyframe_gpu(
                         * scale_x
                     ).round()
 
-                level_iters = max(3, iters - (1 if li == len(scales) - 1 else 0))
-                level_rad = max(4, int(round(28 * sc)))
+                level_iters = 3 if li == len(scales) - 1 else 4
+                level_rad = 8 if li == len(scales) - 1 else max(4, int(round(28 * sc)))
                 synth, nnf_y_sc, nnf_x_sc, cost = _patchmatch_single_gpu(
                     tg, s_guides[sc], s_styles[sc],
                     init_y=init_y, init_x=init_x, temp_prior=tp,
