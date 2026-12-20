@@ -193,7 +193,8 @@ def _compute_raft_flows(
             occ_masks.append(occ.half())
 
     del model
-    torch.cuda.empty_cache()
+    if device.type == "cuda":
+        torch.cuda.empty_cache()
     return fwd_flows, bwd_flows, occ_masks, model_id
 
 
@@ -554,7 +555,10 @@ def run_worker(bundle_path: Path, output_dir: Path, *, require_cuda: bool) -> di
 
     device = torch.device("cuda:0" if cuda_available else "cpu")
     if cuda_available:
-        torch.cuda.reset_peak_memory_stats(device)
+        torch.cuda.init()
+        _warmup = torch.empty((1,), device=device)
+        del _warmup
+        torch.cuda.reset_peak_memory_stats(0)
 
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -684,10 +688,10 @@ def run_worker(bundle_path: Path, output_dir: Path, *, require_cuda: bool) -> di
     print(f"[stage 4/4] packed {len(out_indices)} lossless PNGs ({out_tar.stat().st_size / 1e6:.1f} MB) in {t_save:.1f}s", flush=True)
 
     if cuda_available:
-        torch.cuda.synchronize(device)
-        peak_alloc_mb = round(torch.cuda.max_memory_allocated(device) / (1024.0 * 1024.0), 2)
-        peak_res_mb = round(torch.cuda.max_memory_reserved(device) / (1024.0 * 1024.0), 2)
-        dev_name = torch.cuda.get_device_name(device)
+        torch.cuda.synchronize(0)
+        peak_alloc_mb = round(torch.cuda.max_memory_allocated(0) / (1024.0 * 1024.0), 2)
+        peak_res_mb = round(torch.cuda.max_memory_reserved(0) / (1024.0 * 1024.0), 2)
+        dev_name = torch.cuda.get_device_name(0)
         cuda_ver = torch.version.cuda
     else:
         peak_alloc_mb = 0.0
