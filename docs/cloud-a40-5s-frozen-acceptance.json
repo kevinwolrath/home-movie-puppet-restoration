@@ -1,0 +1,89 @@
+{
+  "schema_version": "1.0",
+  "scope": "dark-crystal-cloud-a40-5s-restoration-experiment",
+  "frozen_at_utc": "2026-12-20T04:25:00Z",
+  "verified_timeline": {
+    "fps": 24,
+    "resolution": [1920, 808],
+    "total_poc_frames": 720,
+    "master_shot01_frames": [0, 178],
+    "editorial_black_frames": [179, 259],
+    "workprint_shot03_frames": [260, 505],
+    "workprint_shot04_frames": [506, 719],
+    "experiment_5s_interval_frames": [240, 359],
+    "experiment_5s_active_restore_frames": [260, 359],
+    "experiment_5s_preserved_black_frames": [240, 259],
+    "transition_preview_frames": [120, 359],
+    "transition_preview_preserved_master_frames": [120, 259],
+    "right_anchor_keyframe_index": 360
+  },
+  "empirical_baselines_f275_359": {
+    "master_shot01_reference_f060_140": {
+      "lab_L_mean": 38.09,
+      "hsv_S_mean": 178.48,
+      "gray_p50": 24.0,
+      "laplacian_var": 137.8
+    },
+    "approved_keyframe_f360_anchor": {
+      "lab_L_mean": 41.35,
+      "hsv_S_mean": 127.22,
+      "gray_p50": 24.0,
+      "laplacian_var": 277.9
+    },
+    "original_workprint_f300_359": {
+      "lab_L_mean": 50.28,
+      "hsv_S_mean": 129.24,
+      "gray_p50": 34.9,
+      "laplacian_var": 3.2
+    },
+    "smoke06_f275_359": {
+      "fg_mean_flow_cosine": 0.469,
+      "fg_mean_speed_corr": 0.6903,
+      "fg_mean_edge_f1": 0.6381,
+      "flow_warped_photometric_err": 6.1076,
+      "temp_2nd_deriv": 17.0285,
+      "max_kf_jump_ratio": 1.3724,
+      "lab_L_mean_f300_359": 46.37,
+      "hsv_S_mean_f300_359": 135.98,
+      "gray_p50_f300_359": 19.57,
+      "laplacian_var_f300_359": 50.5
+    },
+    "ebsynth_f275_359": {
+      "fg_mean_flow_cosine": 0.7951,
+      "fg_mean_speed_corr": 0.9359,
+      "fg_mean_edge_f1": 0.8189,
+      "flow_warped_photometric_err": 2.4456,
+      "temp_2nd_deriv": 8.2386,
+      "max_kf_jump_ratio": 1.1352,
+      "lab_L_mean_f300_359": 30.25,
+      "hsv_S_mean_f300_359": 196.34,
+      "gray_p50_f300_359": 14.0,
+      "laplacian_var_f300_359": 32.1
+    }
+  },
+  "frozen_quality_thresholds": {
+    "fg_mean_flow_cosine_min": 0.75,
+    "fg_mean_speed_corr_min": 0.88,
+    "stationary_max_run_frames_max": 0,
+    "fg_mean_edge_f1_min": 0.80,
+    "flow_warped_photometric_err_max": 2.45,
+    "temp_2nd_deriv_max": 8.50,
+    "max_kf_jump_ratio_max": 1.3052,
+    "lab_L_mean_f300_359_range": [35.0, 45.0],
+    "gray_p50_f300_359_range": [19.0, 30.0],
+    "hsv_S_mean_f300_359_range": [115.0, 165.0],
+    "laplacian_var_f300_359_min": 70.0
+  },
+  "requirements": {
+    "REQ-01": "Decoded master frames before the verified transition remain pixel-identical in the lossless comparison output.",
+    "REQ-02": "Only frames belonging to the approved workprint interval are modified.",
+    "REQ-03": "Output frame count, timestamps and frame rate match the selected source interval. No missing, duplicated or reordered frames.",
+    "REQ-04": "Original audio timing is preserved with no introduced offset or drift.",
+    "REQ-05": "Existing character identity, segmentation, motion and structural similarity metrics are evaluated against both previous restoration baselines.",
+    "REQ-06": "Existing temporal consistency metrics are calculated across the complete experiment, including the master-to-workprint transition.",
+    "REQ-07": "Produce synchronised comparison videos using identical frame intervals, dimensions and playback timing.",
+    "REQ-08": "GPU-designated restoration operations must execute on CUDA. Record actual model, device, VRAM utilisation and runtime.",
+    "REQ-09": "Reject execution before provisioning if the estimated reservation exceeds the explicitly approved budget.",
+    "REQ-10": "Following any authorised cloud execution, confirm pod destruction and zero residual job-owned billable resources."
+  }
+}
