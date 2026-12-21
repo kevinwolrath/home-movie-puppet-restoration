@@ -72,19 +72,64 @@
         },
         {
           "region_id": "distant_jen_and_macroblocked_ferns",
+          "selected_method": "selective_generative_ai",
+          "direct_asset_reuse_feasible": false,
+          "generative_ai_required": true,
+          "generative_justification": "Owner visually rejected zero-AI colourised baseline as low-resolution colourised footage. Shot 1 suffers severe ~360p B&W compression macroblocking and missing fine fern/water/rock/Jen photographic detail that Steps 1-5 alone cannot recover; authorized surgical Master-conditioned Nano Banana PoC on f=5718."
+        }
+      ],
+      "selected_primary_method": "selective_generative_ai"
+    },
+    {
+      "shot_id": "shot_02a_empty_pond_surface",
+      "frame_range": [5749, 5774],
+      "timecode_range": "00:03:59.78-00:04:00.83",
+      "description": "Opening frames of Shot 2 showing the empty shimmering Mystic Valley pond water and mossy right rock bank before Jen surfaces.",
+      "master_match": {
+        "status": "unmatched_exclusive",
+        "master_frame_range": null,
+        "frame_offset": null,
+        "ncc": 0.371
+      },
+      "workprint_damage_assessment": [
+        "monochrome_bw_telecine",
+        "analog_grain_noise"
+      ],
+      "reusable_master_assets": [
+        {
+          "asset_id": "master_valley_pond_jen_0534",
+          "master_frame": 8003,
+          "timestamp": "05:33.79",
+          "sha256": "d43bc76ab970e275f2a10f5623816576e9f7b984b00727e0389b148f00b992b3",
+          "viewing_angle": "pond_water_shimmer",
+          "mask_strategy": "guided_filter_water_surface",
+          "provenance": "observed_master_frame"
+        },
+        {
+          "asset_id": "master_dissolve_anchor_0526",
+          "master_frame": 7811,
+          "timestamp": "05:25.78",
+          "sha256": "5f61392161b4574235ee131774c1ef38f2c45be1a25b7ce3d6a0c057ca2e7c13",
+          "viewing_angle": "mossy_rock_bank",
+          "mask_strategy": "right_rock_bank_hf_texture_composite",
+          "provenance": "observed_master_frame"
+        }
+      ],
+      "regions": [
+        {
+          "region_id": "empty_pond_and_mossy_rock_bank",
           "selected_method": "master_asset_align_warp_composite",
           "direct_asset_reuse_feasible": true,
           "generative_ai_required": false,
-          "generative_justification": null,
-          "optional_deferred_ai_note": "Heaviest macroblocked segment (1.8s); if owner requests higher sharpness after PoC review, a single localized masked detail keyframe could be authorized."
+          "generative_justification": null
         }
       ],
       "selected_primary_method": "master_asset_align_warp_composite"
     },
     {
-      "shot_id": "shot_02_jen_rising_in_pond",
-      "frame_range": [5749, 5839],
-      "timecode_range": "00:03:59.78-00:04:03.54",
+      "shot_id": "shot_02b_jen_rising_in_pond",
+      "frame_range": [5775, 5839],
+      "timecode_range": "00:04:00.87-00:04:03.54",
       "description": "Medium B&W shot of bare-chested Jen rising from the shimmering pond water and looking around.",
       "master_match": {
         "status": "unmatched_exclusive",
@@ -137,13 +182,13 @@
         },
         {
           "region_id": "jen_face_torso_hair_pond_and_rocks",
-          "selected_method": "master_asset_align_warp_composite",
-          "direct_asset_reuse_feasible": true,
-          "generative_ai_required": false,
-          "generative_justification": null
+          "selected_method": "selective_generative_ai",
+          "direct_asset_reuse_feasible": false,
+          "generative_ai_required": true,
+          "generative_justification": "Owner rejected zero-AI colourised baseline as insufficient photographic quality. Direct Master face/skin/rock reuse recovers macro tone but cannot reconstruct crisp wet hair strands, realistic Gelfling skin/eye detail, water ripples and 35mm film grain from soft ~360p B&W workprint; authorized surgical Master-conditioned Nano Banana PoC on f=5808."
         }
       ],
-      "selected_primary_method": "master_asset_align_warp_composite"
+      "selected_primary_method": "selective_generative_ai"
     },
     {
       "shot_id": "shot_03_furry_creature_in_ferns",
@@ -193,13 +238,13 @@
       "regions": [
         {
           "region_id": "creature_body_head_and_ferns",
-          "selected_method": "master_asset_align_warp_composite",
-          "direct_asset_reuse_feasible": true,
-          "generative_ai_required": false,
-          "generative_justification": null
+          "selected_method": "selective_generative_ai",
+          "direct_asset_reuse_feasible": false,
+          "generative_ai_required": true,
+          "generative_justification": "Owner rejected zero-AI colourised baseline for low-res softness and pink/green cast. Direct Master creature alignment preserves pose and macro palette but cannot reconstruct crisp individual fur strands, glossy eyes, leaf-tipped antennae, open-mouth interior and sharp Mystic Valley ferns from ~360p B&W footage; authorized surgical Master-conditioned Nano Banana PoC on f=6030."
         }
       ],
-      "selected_primary_method": "master_asset_align_warp_composite"
+      "selected_primary_method": "selective_generative_ai"
     },
     {
       "shot_id": "shot_04_cross_dissolve_to_master",
@@ -265,13 +310,14 @@
     }
   ],
   "generative_ai_summary": {
-    "used": false,
-    "external_uploads": 0,
+    "used": true,
+    "status": "poc_3_frames_authorized_no_paid_runpod",
+    "external_uploads": 3,
     "cloud_cost_usd": 0.0,
-    "deferred_optional_candidates": [
-      "shot_01_pond_bank_wide (heavy B&W macroblocking on distant Jen & ferns — optional localized mask only if owner wants extra sharpness)",
-      "shot_02_jen_rising_in_pond (wet hair strands & eye sparkle — optional localized mask only)",
-      "shot_03_furry_creature_in_ferns (wide-open mouth interior at f=6030 & fine fur strands — optional localized mask only)"
+    "shots_using_selective_ai_poc": [
+      "shot_01_pond_bank_wide (f=5718)",
+      "shot_02_jen_rising_in_pond (f=5808)",
+      "shot_03_furry_creature_in_ferns (f=6030)"
     ],
     "shots_confirmed_zero_ai": [
       "shot_04_cross_dissolve_to_master (outgoing Master frames)",
