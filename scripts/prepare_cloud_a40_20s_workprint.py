@@ -39,6 +39,7 @@ from puppet_restore.cloud_a40_restoration import (
     _encode_video_with_audio,
     _label_panel,
     _photometric_stats,
+    composite_practical_flames_from_ebsynth,
     compute_sha256,
     validate_gpu_execution_report,
     verify_deliverable_timing_and_audio,
@@ -390,7 +391,7 @@ def _load_retrieved_chunk(retrieved_dir: Path, expected_indices: list[int]) -> t
     return frames, report
 
 
-def _assemble(output_dir: Path, segment_5s_retrieved: Path) -> dict[str, Any]:
+def _assemble(output_dir: Path, segment_5s_retrieved: Path, *, flame_fix: bool = False) -> dict[str, Any]:
     orig_30s = ROOT / "projects/puppet-theatre/outputs/smoke-06-funeral/original-30s.mp4"
     smoke06_30s = ROOT / "projects/puppet-theatre/outputs/smoke-06-funeral/reconstructed-30s.mp4"
     ebsynth_30s = ROOT / "projects/puppet-theatre/outputs/cloud-exp-06-autonomous-30s/funeral_reconstructed_30s_ebsynth_1920x808.mp4"
@@ -431,15 +432,24 @@ def _assemble(output_dir: Path, segment_5s_retrieved: Path) -> dict[str, Any]:
     full_restored: list[np.ndarray] = []
     for fi in range(720):
         if 260 <= fi <= 719:
-            full_restored.append(restored_by_idx[fi])
+            frame = restored_by_idx[fi]
+            if flame_fix:
+                frame = composite_practical_flames_from_ebsynth(
+                    frame,
+                    ebsynth_1920[fi],
+                    orig_aligned[fi],
+                    min_core_pixels=40 if fi <= 505 else 15,
+                )
+            full_restored.append(frame)
         else:
             full_restored.append(ebsynth_1920[fi].copy())
 
     deliv = output_dir / "deliverables"
     deliv.mkdir(parents=True, exist_ok=True)
+    sfx = "_flamefix" if flame_fix else ""
     mp4_30s = _encode_video_with_audio(
         frames_bgr=full_restored,
-        output_path=deliv / "restored_funeral_30s_a40.mp4",
+        output_path=deliv / f"restored_funeral_30s_a40{sfx}.mp4",
         fps=24,
         audio_source_video=orig_30s,
         audio_start_sec=0.0,
@@ -448,7 +458,7 @@ def _assemble(output_dir: Path, segment_5s_retrieved: Path) -> dict[str, Any]:
     )
     lossless_30s = _encode_video_with_audio(
         frames_bgr=full_restored,
-        output_path=deliv / "restored_funeral_30s_lossless.mkv",
+        output_path=deliv / f"restored_funeral_30s{sfx}_lossless.mkv",
         fps=24,
         audio_source_video=orig_30s,
         audio_start_sec=0.0,
@@ -457,22 +467,37 @@ def _assemble(output_dir: Path, segment_5s_retrieved: Path) -> dict[str, Any]:
     )
 
     grid_frames: list[np.ndarray] = []
+    two_panel_frames: list[np.ndarray] = []
+    a40_label = "A40 CUDA v2 + PRACTICAL FIRE (1920px)" if flame_fix else "A40 CUDA RESTORED (1920px)"
     for fi in range(720):
         tag_zone = "MASTER (UNTOUCHED)" if fi < 260 else ("SHOT 03" if fi <= 505 else "SHOT 04")
         tl = _label_panel(orig_aligned[fi], f"ORIGINAL {tag_zone} f={fi} ({fi / 24.0:.2f}s)", (960, 404))
         tr = _label_panel(smoke06_1920[fi], f"SMOKE 06 (Wan2.2) f={fi}", (960, 404))
         bl = _label_panel(ebsynth_1920[fi], f"EBSYNTH (CPU 640px) f={fi}", (960, 404))
-        br = _label_panel(full_restored[fi], f"A40 CUDA RESTORED (1920px) f={fi}", (960, 404))
+        br = _label_panel(full_restored[fi], f"{a40_label} f={fi}", (960, 404))
         grid_frames.append(np.vstack([np.hstack([tl, tr]), np.hstack([bl, br])]))
+        if flame_fix:
+            two_panel_frames.append(np.hstack([tl, br]))
     comp_30s = _encode_video_with_audio(
         frames_bgr=grid_frames,
-        output_path=deliv / "comparison_4panel_30s_a40.mp4",
+        output_path=deliv / f"comparison_4panel_30s_a40{sfx}.mp4",
         fps=24,
         audio_source_video=orig_30s,
         audio_start_sec=0.0,
         audio_duration_sec=30.0,
         lossless=False,
     )
+    comp_2panel: Path | None = None
+    if flame_fix:
+        comp_2panel = _encode_video_with_audio(
+            frames_bgr=two_panel_frames,
+            output_path=deliv / "comparison_2panel_30s_orig_vs_a40_flamefix.mp4",
+            fps=24,
+            audio_source_video=orig_30s,
+            audio_start_sec=0.0,
+            audio_duration_sec=30.0,
+            lossless=False,
+        )
 
     req01 = verify_master_preservation_lossless(
         lossless_transition_path=lossless_30s,
@@ -502,10 +527,12 @@ def _assemble(output_dir: Path, segment_5s_retrieved: Path) -> dict[str, Any]:
         keyframe_indices=[533, 560, 586, 612, 639, 692],
     )
     report: dict[str, Any] = {
+        "flame_fix_enabled": flame_fix,
         "deliverables": {
             "restored_30s": str(mp4_30s),
             "restored_30s_lossless": str(lossless_30s),
             "comparison_4panel_30s": str(comp_30s),
+            **({"comparison_2panel_30s": str(comp_2panel)} if comp_2panel is not None else {}),
         },
         "req01_master_preservation": req01,
         "req03_req04_req07_timing_and_audio": timing,
@@ -529,7 +556,7 @@ def _assemble(output_dir: Path, segment_5s_retrieved: Path) -> dict[str, Any]:
         },
         "req08_gpu_execution_by_chunk": gpu_reports,
     }
-    (deliv / "full_30s_quality_report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    (deliv / f"full_30s{sfx}_quality_report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return report
 
 
@@ -543,11 +570,16 @@ def main(argv: list[str] | None = None) -> int:
         default=DEFAULT_5S_DIR / "retrieved",
         help="Retrieved directory for f=260..359 segment (--mode assemble).",
     )
+    parser.add_argument(
+        "--flame-fix",
+        action="store_true",
+        help="Composite workprint-seeded EbSynth practical flames cleanly onto A40 v2 frames ($0 local post-process).",
+    )
     args = parser.parse_args(argv)
     if args.mode == "prepare":
         res = _prepare(args.output_dir)
     else:
-        res = _assemble(args.output_dir, args.segment_5s_retrieved)
+        res = _assemble(args.output_dir, args.segment_5s_retrieved, flame_fix=args.flame_fix)
     print(json.dumps(res, indent=2))
     return 0
 

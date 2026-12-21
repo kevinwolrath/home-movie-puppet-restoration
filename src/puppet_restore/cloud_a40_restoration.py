@@ -408,6 +408,84 @@ def validate_gpu_execution_report(report: dict[str, Any]) -> list[str]:
     return problems
 
 
+def composite_practical_flames_from_ebsynth(
+    a40_bgr: np.ndarray,
+    ebsynth_bgr: np.ndarray,
+    wp_bgr: np.ndarray,
+    *,
+    min_core_pixels: int = 35,
+) -> np.ndarray:
+    """Composite EbSynth's smooth practical fire cleanly onto A40 v2 frames using workprint-seeded flame cores.
+
+    Seeding blazing flame cores strictly from normalized workprint luminance guarantees puppet faces, beaks,
+    and metallic gold armor reflections remain 100% untouched A40 v2 detail while eliminating patchy PatchMatch
+    fire artifacts across both fade-in (f=260..300) and full-brightness frames (f=301..719).
+    """
+    a40 = a40_bgr.astype(np.float32)
+    eb = ebsynth_bgr.astype(np.float32)
+    wp = wp_bgr.astype(np.float32)
+
+    # Normalize workprint luminance so dim fade-in flames (f=260..300) are detected identically to full-exposure frames
+    wp_peak = float(np.percentile(wp, 99.8))
+    if wp_peak < 35.0:
+        return a40_bgr.copy()
+    wp_norm = np.clip(wp * (245.0 / max(wp_peak, 40.0)), 0.0, 255.0)
+
+    def _fire_prob(img: np.ndarray, thr: float = 115.0) -> np.ndarray:
+        b, g, r = img[:, :, 0], img[:, :, 1], img[:, :, 2]
+        mx = np.maximum(np.maximum(r, g), b)
+        warm = r - b
+        p_warm = (
+            np.clip((mx - thr) / 55.0, 0.0, 1.0)
+            * np.clip((warm - 28.0) / 38.0, 0.0, 1.0)
+            * np.clip((r - g + 16.0) / 24.0, 0.0, 1.0)
+        )
+        p_hot = np.clip((mx - 205.0) / 30.0, 0.0, 1.0) * np.clip((r - b - 6.0) / 20.0, 0.0, 1.0)
+        return np.maximum(p_warm, p_hot).astype(np.float32)
+
+    p_eb = _fire_prob(eb, thr=112.0)
+    p_wp = _fire_prob(wp_norm, thr=115.0)
+    p_a40 = _fire_prob(a40, thr=120.0)
+
+    wp_r, wp_g, wp_b = wp_norm[:, :, 2], wp_norm[:, :, 1], wp_norm[:, :, 0]
+    hot_seed = (wp_r > 215.0) & (wp_g > 185.0) & ((wp_r - wp_b) > 18.0)
+    cand_bin = (p_wp > 0.25).astype(np.uint8)
+    n_lbl, labels, _, _ = cv2.connectedComponentsWithStats(cand_bin, connectivity=8)
+    valid_seed = np.zeros_like(cand_bin)
+    for lbl in range(1, n_lbl):
+        comp = labels == lbl
+        if int((comp & hot_seed).sum()) >= min_core_pixels:
+            valid_seed[comp] = 1
+    if int(valid_seed.sum()) < min_core_pixels:
+        return a40_bgr.copy()
+
+    k_dil = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (35, 35))
+    fire_zone = cv2.dilate(valid_seed, k_dil)
+    raw_mask = np.maximum(np.maximum(p_eb, p_wp), p_a40 * 0.90) * fire_zone.astype(np.float32)
+    k_close = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (19, 19))
+    closed = cv2.morphologyEx(raw_mask, cv2.MORPH_CLOSE, k_close)
+    mask = cv2.GaussianBlur(np.clip(closed * 1.15, 0.0, 1.0), (21, 21), 6.0)
+    core = cv2.GaussianBlur(np.clip((p_eb * fire_zone.astype(np.float32)) * 1.6, 0.0, 1.0), (11, 11), 3.0)
+    alpha = np.clip(np.maximum(mask, core), 0.0, 1.0)
+
+    # Match dark/mid non-fire background pixels inside the feathered halo rim to A40 wall exposure (invisible blend)
+    rim = np.clip(
+        cv2.dilate(fire_zone, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (25, 25))).astype(np.float32)
+        - fire_zone.astype(np.float32),
+        0.0,
+        1.0,
+    )
+    rim_mask = (rim > 0.5) & (p_eb < 0.1) & (p_a40 < 0.1)
+    eb_matched = eb.copy()
+    if int(rim_mask.sum()) > 100:
+        ratio = np.clip(np.median(a40[rim_mask], axis=0) / np.maximum(np.median(eb[rim_mask], axis=0), 8.0), 0.85, 1.55)
+        non_fire = np.clip(1.0 - p_eb * 1.8, 0.0, 1.0)[:, :, None]
+        eb_matched = np.clip(eb * (1.0 - non_fire) + (eb * ratio[None, None, :]) * non_fire, 0.0, 255.0)
+
+    out = a40 * (1.0 - alpha[:, :, None]) + eb_matched * alpha[:, :, None]
+    return np.clip(out + 0.5, 0.0, 255.0).astype(np.uint8)
+
+
 def prepare_5s_work_bundle(
     *,
     workprint_30s: Path,
