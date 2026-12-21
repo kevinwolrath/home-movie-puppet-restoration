@@ -31,5 +31,13 @@ Use subprocess argument arrays, not shell strings. Capture ffmpeg/ffprobe versio
 ## Operational constraints
 Windows 11, 8 GB NVIDIA VRAM; CPU-only Phase 1. Future worker architecture has named backends (local-cpu, local-gpu, remote-gpu), explicit budgets and shutdown controls. Do not require cloud services for Phase 1. Use fixture generator scripts to avoid storing synthetic binary films in Git.
 
-## Current reconstruction direction — issue #18
-For explicitly authorized reconstruction of existing footage, supersede generated-endpoint motion interpolation with source-frame-guided appearance transfer. Retain earlier implementations as baselines. Exact master matches first; conventional/SeedVR2 restoration floor; registered Nano Banana exemplars and layered EbSynth-class patch synthesis; dense source-conditioned VACE for difficult regions if supported. Source geometry, visibility and timing remain authoritative. No method is approved until measured on actual footage. Independent calibrated QC and bounded autonomous iteration are mandatory under AGENTS.md. Start with the five-second wide chamber benchmark, then automatically expand to the 30-second funeral sequence if gates support it. Phase 1 non-generative constraints remain intact; no new uploads or costs without approval.
+## Current reconstruction direction — permanent Source Asset Reuse and Restoration Policy
+Per `AGENTS.md`, all current and future restoration scenes follow the permanent asset-first film restoration hierarchy (this is film restoration, not a generative remake):
+1. Directly substitute exact matching footage from the high-quality master.
+2. Extract and reuse genuine photographic assets from the master as an audited asset library (faces, fur, skin, costumes, props, backgrounds, palettes, grain).
+3. Align, warp, track and composite extracted Master assets into workprint frames (adapting Master assets to the workprint performance, never the reverse).
+4. Apply conventional restoration, colour recovery, denoising, splice repair and detail enhancement.
+5. Apply source-guided texture and appearance propagation (EbSynth / CUDA RAFT + Guided PatchMatch).
+6. Use generative AI (Nano Banana or VACE) selectively only for remaining masked, localised deficiencies with explicit written justification in the scene restoration manifest (`src/puppet_restore/scene_restoration_manifest.py`).
+
+Source geometry, visibility, performance and timing remain authoritative. Earlier issue #18 baselines and workflows remain retained for reproducibility. Independent calibrated QC and bounded autonomous iteration are mandatory under `AGENTS.md`. Phase 1 non-generative constraints remain intact; no paid cloud compute or external uploads without explicit authorization.

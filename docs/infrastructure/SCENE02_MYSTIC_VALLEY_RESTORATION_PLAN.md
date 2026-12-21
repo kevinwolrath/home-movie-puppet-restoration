@@ -8,13 +8,16 @@
 
 ---
 
-## 1. Authoritative Priority Order (Applied to Scene 02)
+## 1. Mandatory Source Asset Reuse Hierarchy (Applied to Scene 02)
 
-1. **Direct Master Footage Reuse:** Preserve and insert exact matching theatrical Master frames pixel-identically.
-2. **Photographic Master Asset Extraction:** Extract visually verified, SHA-256 hashed character, skin, fur, hair, water, mossy-rock, and fern assets from `good-quality-master.mp4`.
-3. **Alignment, Warping & Compositing:** Clean physical transfer defects (Shot 2 splice tape) and align/composite Master face/material assets onto tracked semantic regions using optical flow and edge-snapping guided filters.
-4. **Workprint Image-Quality Recovery:** Apply motion-compensated temporal denoising, Master-matched luminance/contrast curves, and 1982-matched 35mm fine grain while preserving 100% of original puppet performances and timing.
-5. **Minimal Surgical Generative AI (Deferred / Optional):** Only where genuine photographic material cannot restore missing high-frequency detail (never whole-frame AI remakes).
+Governed by the permanent **Source Asset Reuse and Restoration Policy** (`AGENTS.md`, `TECHNIQUE.md`) and recorded in [scene02-mystic-valley-restoration-manifest.json](scene02-mystic-valley-restoration-manifest.json):
+
+1. **Directly substitute exact matching footage** from `good-quality-master.mp4` (`f=6079..6114` pixel-identical HD Master + mathematical cross-dissolve tail `f=6060..6078`).
+2. **Extract and reuse genuine photographic assets** from the theatrical master (`13` audited, SHA-256 hashed `1920×808` frames covering bare-chested Jen, Jen frontal/3-4 faces, the exact furry antennaed creature from 5 angles, pond shimmer, mossy rocks, and Mystic Valley ferns).
+3. **Align, warp, track and composite** extracted Master assets into workprint frames using RAFT optical flow, edge-snapping guided filters, direct Master face/creature registration, and high-frequency Master photographic texture transfer — adapting Master assets to the workprint performance, never the reverse.
+4. **Conventional restoration** (clean flanking-frame RAFT splice-tape removal across Shot 2 `f=5817..5839`, 3-frame motion-compensated temporal denoising, Master-matched tonal/contrast recovery, restrained sharpening, and 1982-matched 35mm fine grain).
+5. **Source-guided texture and appearance propagation** (local CPU/CUDA Guided PatchMatch / EbSynth-class propagation where temporal texture propagation is required).
+6. **Selective generative assistance** only for remaining localized, masked deficiencies where steps 1–5 are demonstrably insufficient, with written manifest justification and explicit authorization (currently `$0.00`, `0` external uploads, deferred pending PoC review).
 
 ---
 
@@ -67,6 +70,14 @@ Visual inspection of `scene02_zero_ai_audit_sheet.png` and `scene02_zero_ai_extr
 - Authentic 1982 Mystic Valley colour grading across all 3 B&W shots (warm sunlit Gelfling skin separated cleanly from wet dark hair, olive-silver pond water, damp mossy rock, emerald ferns, and russet/cream creature fur).
 - Near-complete removal of Shot 2's sweeping film splice bar (`f=5821..5837`).
 - Seamless photographic cross-dissolve into pixel-identical HD Master footage at `04:13.5`.
+
+- **4-Way Policy Proof-of-Concept Comparison (`scripts/run_scene02_poc_comparison.py`):**
+  - Compares side-by-side across Shots 1, 2 (`f=5808` & worst splice bar `f=5822`), 3 (`f=5994` & wide chirp `f=6030`), and Master Tail (`f=6092`):
+    1. **Original Workprint**
+    2. **Conventional Restoration** (Step 4 only — splice cleanup + temporal denoising + contrast recovery, zero Master assets)
+    3. **Direct Master Asset Reuse & Compositing** (Steps 1–4 — real photographic Master face & exact furry creature alignment, mossy rock & fern high-frequency Master texture compositing, neutral cream fur highlight fix, widened `f=5822` jaw splice cleanup, and pixel-identical HD Master tail)
+    4. **Selective Generative Gap Assessment** (Step 6 diagnostic — explicitly identifies the narrow localized sub-regions where optional masked AI could add sharpness vs shots/regions confirmed 100% solved with 0% AI).
+  - Outputs saved under `projects/puppet-theatre/outputs/scene-02-0358-0413/poc_4way_comparison/scene02_poc_4way_policy_comparison.png` (plus full-resolution 2×2 plates per frame).
 
 ### Genuine Remaining Gaps (Honest Ceiling of Pure Colour/Luminance Recovery)
 1. **Effective ~360p B&W telecine softness vs 1080p HD Master:** Pure luminance denoising/sharpening and chromatic asset transfer cannot reconstruct fine high-frequency textures destroyed in the low-res B&W workprint:

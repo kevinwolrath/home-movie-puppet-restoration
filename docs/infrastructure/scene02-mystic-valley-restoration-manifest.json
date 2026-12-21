@@ -1,0 +1,281 @@
+{
+  "schema_version": "1.0",
+  "scene_id": "scene-02-mystic-valley-0358-0415",
+  "policy_version": "source-asset-reuse-v1",
+  "restoration_hierarchy": [
+    "exact_master_substitution",
+    "master_asset_extraction",
+    "master_asset_align_warp_composite",
+    "conventional_restoration",
+    "source_guided_propagation",
+    "selective_generative_ai"
+  ],
+  "workprint_source": {
+    "path": "projects/puppet-theatre/sources/original-workprint.mp4",
+    "sha256": "98d4c1c6089bfc0a6d77fbcfb37e8e0a336bc710091a6e637527281469236f27",
+    "frame_range": [5706, 6114],
+    "fps": 23.976,
+    "active_bw_crop_y": [40, 680],
+    "active_master_tail_crop_y": [90, 630]
+  },
+  "master_source": {
+    "path": "projects/puppet-theatre/sources/good-quality-master.mp4",
+    "sha256": "b5c9b212bac462c8b343e222aade82cc207d1b6d0652b7a0454cc50a57f0ab8f",
+    "resolution": [1920, 808],
+    "fps": 23.976
+  },
+  "shots": [
+    {
+      "shot_id": "shot_01_pond_bank_wide",
+      "frame_range": [5706, 5748],
+      "timecode_range": "00:03:58.00-00:03:59.74",
+      "description": "Wide B&W shot of bare-chested Jen standing beside the Mystic Valley pond/stream bank (cut starts at f=5592).",
+      "master_match": {
+        "status": "unmatched_exclusive",
+        "master_frame_range": null,
+        "frame_offset": null,
+        "ncc": 0.439
+      },
+      "workprint_damage_assessment": [
+        "monochrome_bw_telecine",
+        "heavy_compression_macroblocking",
+        "low_effective_resolution_360p",
+        "vertical_scan_softness"
+      ],
+      "reusable_master_assets": [
+        {
+          "asset_id": "master_valley_pond_wide_0618",
+          "master_frame": 9057,
+          "timestamp": "06:17.75",
+          "sha256": "b705b0b6fd38523123fe9b2bf820557bceb9c258a454a80c1579a4b7ace40fa2",
+          "viewing_angle": "wide_establishing",
+          "mask_strategy": "raft_tracked_guided_filter_regions",
+          "provenance": "observed_master_frame"
+        },
+        {
+          "asset_id": "master_valley_pond_jen_0534",
+          "master_frame": 8003,
+          "timestamp": "05:33.79",
+          "sha256": "d43bc76ab970e275f2a10f5623816576e9f7b984b00727e0389b148f00b992b3",
+          "viewing_angle": "medium_wide_pond",
+          "mask_strategy": "luminance_gated_skin_and_water_masks",
+          "provenance": "observed_master_frame"
+        }
+      ],
+      "regions": [
+        {
+          "region_id": "pond_water_and_banks",
+          "selected_method": "master_asset_align_warp_composite",
+          "direct_asset_reuse_feasible": true,
+          "generative_ai_required": false,
+          "generative_justification": null
+        },
+        {
+          "region_id": "distant_jen_and_macroblocked_ferns",
+          "selected_method": "master_asset_align_warp_composite",
+          "direct_asset_reuse_feasible": true,
+          "generative_ai_required": false,
+          "generative_justification": null,
+          "optional_deferred_ai_note": "Heaviest macroblocked segment (1.8s); if owner requests higher sharpness after PoC review, a single localized masked detail keyframe could be authorized."
+        }
+      ],
+      "selected_primary_method": "master_asset_align_warp_composite"
+    },
+    {
+      "shot_id": "shot_02_jen_rising_in_pond",
+      "frame_range": [5749, 5839],
+      "timecode_range": "00:03:59.78-00:04:03.54",
+      "description": "Medium B&W shot of bare-chested Jen rising from the shimmering pond water and looking around.",
+      "master_match": {
+        "status": "unmatched_exclusive",
+        "master_frame_range": null,
+        "frame_offset": null,
+        "ncc": 0.371
+      },
+      "workprint_damage_assessment": [
+        "monochrome_bw_telecine",
+        "physical_film_splice_tape_f5817_f5839",
+        "telecine_softness_on_hair_and_eyes",
+        "analog_grain_noise"
+      ],
+      "reusable_master_assets": [
+        {
+          "asset_id": "master_jen_face_frontal_0643",
+          "master_frame": 9656,
+          "timestamp": "06:42.74",
+          "sha256": "c925620a2b122b53f7474a0b991ffc4bbc3d0ccf90df6b93f36e2d87163ed12e",
+          "viewing_angle": "frontal_mouth_slightly_open",
+          "mask_strategy": "raft_dense_face_registration_valley_graded",
+          "provenance": "observed_master_frame"
+        },
+        {
+          "asset_id": "master_valley_jen_close_0531",
+          "master_frame": 7940,
+          "timestamp": "05:31.16",
+          "sha256": "b74c77dc2ce402db080a75def3b7c08c2df92e91f7d8b3651b8ac03dca9e1856",
+          "viewing_angle": "medium_bare_chested_sunlit",
+          "mask_strategy": "guided_filter_torso_skin_and_hair",
+          "provenance": "observed_master_frame"
+        },
+        {
+          "asset_id": "master_dissolve_anchor_0526",
+          "master_frame": 7811,
+          "timestamp": "05:25.78",
+          "sha256": "5f61392161b4574235ee131774c1ef38f2c45be1a25b7ce3d6a0c057ca2e7c13",
+          "viewing_angle": "mossy_rock_bank",
+          "mask_strategy": "right_rock_bank_hf_texture_composite",
+          "provenance": "observed_master_frame"
+        }
+      ],
+      "regions": [
+        {
+          "region_id": "splice_tape_defect_f5817_f5839",
+          "selected_method": "conventional_restoration",
+          "direct_asset_reuse_feasible": false,
+          "generative_ai_required": false,
+          "generative_justification": null
+        },
+        {
+          "region_id": "jen_face_torso_hair_pond_and_rocks",
+          "selected_method": "master_asset_align_warp_composite",
+          "direct_asset_reuse_feasible": true,
+          "generative_ai_required": false,
+          "generative_justification": null
+        }
+      ],
+      "selected_primary_method": "master_asset_align_warp_composite"
+    },
+    {
+      "shot_id": "shot_03_furry_creature_in_ferns",
+      "frame_range": [5840, 6059],
+      "timecode_range": "00:04:03.58-00:04:12.71",
+      "description": "Close-up of the exact furry antennaed Mystic Valley puppet creature emerging from ferns, shaking vigorously (f=5926-5975), and chirping/yawning (f=6015-6050).",
+      "master_match": {
+        "status": "unmatched_exclusive",
+        "master_frame_range": null,
+        "frame_offset": null,
+        "ncc": 0.368
+      },
+      "workprint_damage_assessment": [
+        "monochrome_bw_telecine",
+        "rapid_motion_blur_f5926_f5975",
+        "soft_fur_and_fern_fine_detail"
+      ],
+      "reusable_master_assets": [
+        {
+          "asset_id": "master_creature_crouched_0619",
+          "master_frame": 9084,
+          "timestamp": "06:18.88",
+          "sha256": "7994cdb97a4c6950ee71f298fdf932269ce318028087de0e72e00cde7541fd38",
+          "viewing_angle": "crouched_back_fur",
+          "mask_strategy": "raft_tracked_guided_filter_creature",
+          "provenance": "observed_master_frame"
+        },
+        {
+          "asset_id": "master_creature_look_left_06202",
+          "master_frame": 9116,
+          "timestamp": "06:20.21",
+          "sha256": "5059f5d1116be12aa268d4a80dd72cd2ac286c0c70e9c96a554b7d813df7b556",
+          "viewing_angle": "three_quarter_left_face_and_eyes",
+          "mask_strategy": "raft_dense_creature_head_registration",
+          "provenance": "observed_master_frame"
+        },
+        {
+          "asset_id": "master_creature_upright_06207",
+          "master_frame": 9128,
+          "timestamp": "06:20.71",
+          "sha256": "dd5ccc4b3a1d0c928c8ef10cd15fe88301c0bd9ec88fb3e3406121665bf62e55",
+          "viewing_angle": "upright_frontal_paws_antennae_and_ferns",
+          "mask_strategy": "pure_fur_and_fern_hf_texture_composite",
+          "provenance": "observed_master_frame"
+        }
+      ],
+      "regions": [
+        {
+          "region_id": "creature_body_head_and_ferns",
+          "selected_method": "master_asset_align_warp_composite",
+          "direct_asset_reuse_feasible": true,
+          "generative_ai_required": false,
+          "generative_justification": null
+        }
+      ],
+      "selected_primary_method": "master_asset_align_warp_composite"
+    },
+    {
+      "shot_id": "shot_04_cross_dissolve_to_master",
+      "frame_range": [6060, 6078],
+      "timecode_range": "00:04:12.75-00:04:13.50",
+      "description": "19-frame optical cross-dissolve from Shot 3 directly into the theatrical Master waterfall pan-down.",
+      "master_match": {
+        "status": "partial_dissolve",
+        "master_frame_range": [7779, 7797],
+        "frame_offset": 1719,
+        "ncc": 0.8948
+      },
+      "workprint_damage_assessment": [
+        "bw_to_colour_optical_dissolve"
+      ],
+      "reusable_master_assets": [
+        {
+          "asset_id": "master_dissolve_anchor_0526",
+          "master_frame": 7811,
+          "timestamp": "05:25.78",
+          "sha256": "5f61392161b4574235ee131774c1ef38f2c45be1a25b7ce3d6a0c057ca2e7c13",
+          "viewing_angle": "exact_shot_continuation",
+          "mask_strategy": "measured_workprint_dissolve_alpha_curve",
+          "provenance": "observed_master_frame"
+        }
+      ],
+      "regions": [
+        {
+          "region_id": "outgoing_master_dissolve",
+          "selected_method": "exact_master_substitution",
+          "direct_asset_reuse_feasible": true,
+          "generative_ai_required": false,
+          "generative_justification": null
+        }
+      ],
+      "selected_primary_method": "exact_master_substitution"
+    },
+    {
+      "shot_id": "shot_05_master_waterfall_tail",
+      "frame_range": [6079, 6114],
+      "timecode_range": "00:04:13.54-00:04:15.00",
+      "description": "Untouched theatrical Colour Master waterfall and mossy ferns pan-down.",
+      "master_match": {
+        "status": "exact_match",
+        "master_frame_range": [7798, 7833],
+        "frame_offset": 1719,
+        "ncc": 0.8948
+      },
+      "workprint_damage_assessment": [
+        "none_exact_master_footage_available"
+      ],
+      "reusable_master_assets": [],
+      "regions": [
+        {
+          "region_id": "full_frame",
+          "selected_method": "exact_master_substitution",
+          "direct_asset_reuse_feasible": true,
+          "generative_ai_required": false,
+          "generative_justification": null
+        }
+      ],
+      "selected_primary_method": "exact_master_substitution"
+    }
+  ],
+  "generative_ai_summary": {
+    "used": false,
+    "external_uploads": 0,
+    "cloud_cost_usd": 0.0,
+    "deferred_optional_candidates": [
+      "shot_01_pond_bank_wide (heavy B&W macroblocking on distant Jen & ferns — optional localized mask only if owner wants extra sharpness)",
+      "shot_02_jen_rising_in_pond (wet hair strands & eye sparkle — optional localized mask only)",
+      "shot_03_furry_creature_in_ferns (wide-open mouth interior at f=6030 & fine fur strands — optional localized mask only)"
+    ],
+    "shots_confirmed_zero_ai": [
+      "shot_04_cross_dissolve_to_master (outgoing Master frames)",
+      "shot_05_master_waterfall_tail (100% exact untouched Master)"
+    ]
+  }
+}

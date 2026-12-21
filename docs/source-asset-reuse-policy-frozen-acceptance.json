@@ -1,0 +1,21 @@
+{
+  "scope": "source-asset-reuse-and-restoration-policy",
+  "frozen_at": "2026-12-21",
+  "requirements": {
+    "REQ-01": "Restoration objective: integrate workprint naturally with theatrical master; film restoration not generative remake; accept modest authentic improvements.",
+    "REQ-02": "Mandatory 6-step source asset reuse hierarchy: exact master match -> photographic asset extraction -> align/warp/track/composite -> conventional restoration -> source-guided propagation -> selective generative AI only for remaining deficiencies.",
+    "REQ-03": "Master treated as reusable photographic asset library with audited provenance, timestamps, frame indices, masks, and viewing angles.",
+    "REQ-04": "Source performance integrity: workprint authoritative for movement, expressions, geometry, camera, timing, and audio; master assets adapted to workprint.",
+    "REQ-05": "Generative AI restrictions: supplementary only, prefer masked/localised reconstruction, never silently replace canonical source assets, never invent details.",
+    "REQ-06": "Mandatory scene assessment recorded in scene restoration manifest before restoring any new scene.",
+    "REQ-07": "Quality assessment evaluated against both workprint and master; authenticity and performance preservation override sharpness; frozen QC preserved."
+  },
+  "acceptance_criteria": {
+    "AC-01": "AGENTS.md contains the mandatory restoration hierarchy and applies it to all agents.",
+    "AC-02": "TECHNIQUE.md documents the corresponding practical restoration workflow.",
+    "AC-03": "Agent-specific instructions reference the authoritative shared policy without contradictions.",
+    "AC-04": "Scene manifest requirements record master matching, asset reuse assessment, selected restoration methods and justification for generative reconstruction.",
+    "AC-05": "Existing source integrity, spending safeguards, autonomous execution and frozen QC policies remain intact.",
+    "AC-06": "The active Mystic Valley restoration plan explicitly follows the new hierarchy."
+  }
+}

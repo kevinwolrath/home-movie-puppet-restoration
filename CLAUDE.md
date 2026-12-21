@@ -34,4 +34,4 @@ Given a higher-quality master and a lower-quality earlier edit/workprint, preser
 - Never trigger AI generation in Phase 1.
 
 ## Current operating policy
-Read AGENTS.md as the binding shared policy. Follow the active numbered issue, not the historical ingestion task. Issue #18 defines source-performance reconstruction and autonomous QC. Phase 1 remains non-generative; later explicitly authorized experiments may generate within their budgets.
+Read `AGENTS.md` as the binding shared policy for all agents and all scenes, including the permanent **Source Asset Reuse and Restoration Policy** (6-step priority hierarchy: exact master substitution → photographic master asset extraction → align/warp/track/composite → conventional restoration → source-guided propagation → selective generative AI only for remaining justified deficiencies). This is film restoration, not a generative remake. Follow `TECHNIQUE.md`, `CURRENT_STATE.md`, `NEXT_TASK.md`, and the active scene restoration manifest. Phase 1 remains non-generative; later explicitly authorized experiments may run only within recorded manifest justifications and approved budgets.

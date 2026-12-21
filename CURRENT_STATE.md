@@ -1,56 +1,60 @@
-# Current state — Emperor's funeral restoration
+# Current state — Source Asset Reuse Policy & Mystic Valley Scene 02
 
 ## Objective and phase
 
-This is a proof-of-concept restoration of the Emperor's funeral sequence from
-source-guided footage.  The active phase is **local CPU EbSynth-guided temporal
-propagation with generated keyframe appearance**, not an approved final master.
+The repository now operates under the permanent **Source Asset Reuse and
+Restoration Policy** (`AGENTS.md`, `TECHNIQUE.md`), prioritizing direct master
+footage substitution, genuine photographic Master asset extraction/compositing,
+and conventional workprint recovery before any selective generative AI.
 
-## Best-known result
+- **Completed Prior Milestone — Emperor's Funeral (`00:11:53–00:12:23`, 30s):**
+  A40 v2 CUDA + local workprint-seeded EbSynth practical flames restoration
+  (`restored_funeral_30s_a40_flamefix.mp4`, commit `c303f80`) reviewed visually;
+  owner moved on to Scene 02. All RunPod pods destroyed, live mode OFF, zero
+  residual cloud resources (`US$14.067436` remaining prepaid balance).
+- **Active Scene — Mystic Valley Pond & Furry Creature (`00:03:58–00:04:15`):**
+  Non-billable asset-first preparation and Proof-of-Concept evaluation
+  (`$0.00`, zero generative AI, zero external uploads).
 
-The current evidence-backed baseline is the `cloud-exp-06-autonomous-30s`
-output under `projects/puppet-theatre/outputs/` (ignored from Git).  The latest
-shot-04 r9 QC run uses `ebsynth_guided_patchmatch` at 640x269 working and
-1920x808 output resolution, seven source-aligned keyframes, 5-pixel patches,
-four PatchMatch iterations and temporal-consistency strength 0.52.  It ran
-locally on CPU in 1764.05 seconds.
+## Best-known results
 
-The output is promising but remains provisional: final QC says 13 of 14
-metrics were closer to the good calibration group, while `max_kf_jump_ratio`
-was closer to rejected.  It must not be described as master-quality or
-approved for release.
+- **Scene 02 Zero-AI Master-Asset Baseline (`dc9a3a2`):**
+  - Executed via `scripts/run_scene02_zero_ai_master_restore.py` (`409` frames,
+    `1920×808`, `23.976 fps`, untouched original audio, `$0.00`).
+  - `04:13.54–04:15.00` (`f=6079..6114`): pixel-identical untouched HD Master
+    (`offset = +1719`, `mean NCC = 0.8948`, `max_diff = 0`).
+  - Shot 2 (`f=5817..5839`): physical film splice tape removed across 22 frames
+    using clean flanking-frame CUDA RAFT interpolation.
+  - Shots 1–3 (`f=5706..6078`): segmented Master photographic asset reuse &
+    direct Master Jen face registration (`motion_correlation_vs_workprint = 0.9863`).
+  - Verified by `tests/test_scene02_zero_ai_acceptance.py` (`2 passed`).
+- **Scene 02 4-Way Policy PoC Comparison:**
+  - `scripts/run_scene02_poc_comparison.py` demonstrates Original Workprint vs
+    Conventional Restoration vs Direct Master Asset Reuse (enhanced with direct
+    Master texture-patch & creature/face warping) vs Selective Generative Gap Map.
+- **Emperor's Funeral Baseline (Preserved):**
+  - Local CPU `cloud-exp-06-autonomous-30s` (`shot04_r9`) and A40 v2 + EbSynth
+    flame-fix (`restored_funeral_30s_a40_flamefix.mp4`) preserved under
+    `projects/puppet-theatre/outputs/`.
 
 ## Confirmed functionality
 
-- Smoke 07 asset registry and Smoke 08 still PoC preserve observed master
-  references and source provenance.  Smoke 08 was explicitly not approved for
-  video generation.
-- `scripts/run_shot03_and_30s_ebsynth.py`,
-  `scripts/run_ebsynth_5s_benchmark.py`,
-  `scripts/run_video_qc.py`, and
-  `scripts/assemble_hybrid_30s.py` implement the active bounded workflow.
-- Source-guided patch propagation, QC reports and contact sheets are retained
-  under `projects/puppet-theatre/outputs/`.
+- Permanent Source Asset Reuse Policy frozen and verified by
+  `tests/test_source_asset_reuse_policy.py` (`AC-01..AC-06`).
+- Scene restoration manifest schema & validator in
+  `src/puppet_restore/scene_restoration_manifest.py` with committed Scene 02
+  manifest in `docs/infrastructure/scene02-mystic-valley-restoration-manifest.json`.
+- Smoke 07 asset registry, Smoke 08 still PoC, CPU EbSynth propagation, QC
+  engine, and A40 v2 CUDA worker tooling preserved intact.
 
-## Known defects
+## Known defects and open items
 
-- Keyframe discontinuity remains the material failure axis in shot 04; visual
-  review must check flicker, texture swimming, puppet identity drift, tears and
-  motion continuity before any acceptance.
-- The wider 30-second result remains provisional.  Existing reports identify
-  generated/composite work as restoration-only until owner creative review.
-- Earlier direct and endpoint-interpolation experiments are diagnostic
-  baselines, not the active technique.
+- **Scene 02 remaining visual gaps (documented in manifest):**
+  - ~360p B&W telecine softness ceiling on Shots 1–3 compared to 1080p HD Master.
+  - Shot 2 `f=5822` minor lower-jaw splice-edge residual and Shot 3 bright fur
+    highlight warmth (addressed in the enhanced Direct Master Asset Reuse PoC).
+- **Cloud infrastructure (`cloud-gpu-controller`):** Live mode remains OFF;
+  `REQ-28` (independent off-host watchdog) remains open. No cloud jobs
+  authorized for Scene 02.
 
-## Source, output and execution constraints
-
-- Immutable sources, manifests and ignored outputs live under
-  `projects/puppet-theatre/`.
-- ComfyUI inputs/outputs are under `work/ComfyUI/`; they are local artifacts,
-  not commit targets.
-- Windows 11, 8 GB VRAM.  The current propagation result is CPU execution.
-- No paid generation, cloud GPU rental or new external upload is authorized by
-  this consolidation.  Existing Antigravity/Gemini/Flux-related artifacts are
-  preserved as provenance, not invoked.
-
-See `checkpoints/CURRENT.json` for exact paths and the current next action.
+See `checkpoints/CURRENT.json` and `NEXT_TASK.md` for exact paths and active next steps.

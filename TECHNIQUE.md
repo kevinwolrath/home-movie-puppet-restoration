@@ -1,56 +1,85 @@
-# Active technique — source-guided funeral restoration
+# Active technique — Source Asset Reuse & Film Restoration Workflow
 
-## Active execution order
+Follows the permanent **Source Asset Reuse and Restoration Policy** in `AGENTS.md`.
+This is a modest, authentic film restoration workflow designed to integrate
+workprint footage naturally with the theatrical master — never a generative remake.
 
-1. Keep the workprint timing/audio and source-frame geometry authoritative.
-2. Use Smoke 07 observed master asset registry and Smoke 08 corrected still
-   references as appearance evidence.  Unknown/rear figures remain source-only.
-3. Register source-aligned keyframe appearance candidates; do not use generated
-   endpoints as motion ground truth.
-4. Propagate appearance with the local EbSynth-class PatchMatch pipeline in
-   `src/puppet_restore/ebsynth_propagator.py` and
-   `scripts/run_shot03_and_30s_ebsynth.py`.
-5. Run `scripts/run_video_qc.py` and inspect full-rate consecutive filmstrips,
-   motion/alignment sheets and the calibration comparison before accepting a
-   change.
-6. Preserve source composition/timing and original audio during assembly with
-   `scripts/assemble_hybrid_30s.py`.
+## Mandatory 6-step execution workflow
 
-## Exact current configuration
+Before processing any new scene, create and validate its **Scene Restoration
+Manifest** (`src/puppet_restore/scene_restoration_manifest.py`) covering shot
+boundaries, exact master matching, audited photographic assets, workprint damage,
+and per-region method selection.
 
-The best-known shot-04 r9 run recorded:
+1. **Direct exact master substitution:**
+   - Search `good-quality-master.mp4` for exact matching footage (verified by
+     constant single-frame offset and high NCC) and substitute untouched
+     pixel-identical HD master frames (including mathematically matched optical
+     cross-dissolves where workprint transitions into master footage).
+2. **Photographic master asset extraction:**
+   - Treat `good-quality-master.mp4` as a reusable photographic asset library.
+   - Reuse existing audited character/environment catalogues (e.g., Smoke 07
+     registry, Scene 02 verified Master asset bank) before extracting new crops.
+   - Record frame index, timestamp, SHA-256 hash, viewing angle, mask strategy,
+     and observed provenance for every asset. Never mix synthetic outputs into
+     canonical observed libraries.
+3. **Asset alignment, warping, tracking and compositing:**
+   - Clean transfer defects (e.g., physical film splice tape via clean
+     flanking-frame CUDA RAFT-Large interpolation without computing flow on
+     corrupted frames).
+   - Separate puppet/part, prop, water, rock and foliage regions using
+     optical-flow-tracked masks snapped with edge-preserving Guided Filters.
+   - Align, warp and composite genuine Master photographic faces, textures and
+     pure material palettes onto workprint geometry while adapting Master assets
+     to the workprint performance (never overriding source expressions or timing).
+4. **Conventional restoration & workprint recovery:**
+   - Apply occlusion-aware motion-compensated temporal denoising, Master-matched
+     luminance/contrast curves, restrained unsharp detail recovery, and
+     1982-matched 35mm fine film grain while keeping workprint geometry,
+     movement and audio authoritative.
+5. **Source-guided texture and appearance propagation:**
+   - Where sparse photographic texture/appearance exemplars need dense temporal
+     propagation across a shot, use source-frame-guided PatchMatch / optical-flow
+     propagation (`src/puppet_restore/ebsynth_propagator.py`,
+     `src/puppet_restore/cloud_a40_worker.py` v2 CUDA RAFT + Guided PatchMatch).
+   - Never use generated-endpoint interpolation or rigid extrapolation.
+6. **Selective generative AI (supplementary only, for remaining deficiencies):**
+   - Only invoke Nano Banana or other generative models for specific masked,
+     localised regions where steps 1–5 are demonstrably insufficient and explicit
+     written justification is recorded in the scene restoration manifest.
+   - Require explicit authorization before any external upload or paid cloud GPU
+     run. Check per-layer spatial registration before propagating any exemplar.
 
-- method: `ebsynth_guided_patchmatch`; device: CPU;
-- work/output resolution: 640x269 / 1920x808;
-- pyramid scales: 0.25, 0.5, 1.0; patch size: 5; iterations: 4;
-- temporal consistency: 0.52; static architecture stabilization enabled;
-- keyframes: 27, 54, 80, 106, 133, 186, 213; anchor: 133.
+## Active scripts and verified workflows
 
-Workflow definitions retained for reproducibility include
-`workflows/flux2_klein_4b_multi_ref_edit.json`,
-`workflows/seedvr2_3b_int8_temporal.json`,
-`workflows/wan21_vace_ref_control.json`, and `workflows/wan22_*`.  These are
-not automatic execution choices.  Flux/ComfyUI and Gemini/Antigravity results
-are proprietary-service-dependent or externally generated evidence; the active
-propagation command does not upload or call them.
+- **Scene 02 (Mystic Valley `00:03:58–00:04:15`) — Active Asset-First Baseline:**
+  - `scripts/run_scene02_zero_ai_master_restore.py` (local CUDA RAFT-Large
+    splice cleanup, motion-compensated denoising, tracked semantic Master asset
+    warping/compositing, exact untouched HD Master dissolve tail, `$0.00`, zero AI)
+  - `scripts/run_scene02_poc_comparison.py` (4-way policy PoC comparison:
+    Original vs Conventional Restoration vs Direct Master Asset Reuse vs
+    Selective Generative Gap Assessment)
+  - `src/puppet_restore/scene_restoration_manifest.py` (manifest schema & validator)
+  - `docs/infrastructure/SCENE02_MYSTIC_VALLEY_RESTORATION_PLAN.md`
+  - `docs/infrastructure/scene02-mystic-valley-restoration-manifest.json`
+- **Completed Funeral Sequence (`00:11:53–00:12:23`) — Preserved Reference Tooling:**
+  - `scripts/run_shot03_and_30s_ebsynth.py`, `scripts/run_ebsynth_5s_benchmark.py`,
+    `scripts/run_video_qc.py`, `scripts/assemble_hybrid_30s.py`
+  - `scripts/prepare_cloud_a40_20s_workprint.py` (v2 CUDA A40 propagation +
+    local workprint-seeded EbSynth practical flames; `restored_funeral_30s_a40_flamefix.mp4`)
 
-## Commands and evidence
-
-Use the documented scripts and project config, for example:
+## Commands
 
 ```powershell
-python scripts/run_ebsynth_5s_benchmark.py --help
-python scripts/run_shot03_and_30s_ebsynth.py --help
-python scripts/run_video_qc.py --help
+.\.venv\Scripts\python.exe scripts\run_scene02_zero_ai_master_restore.py
+.\.venv\Scripts\python.exe scripts\run_scene02_poc_comparison.py
+.\.venv\Scripts\pytest.exe tests\test_source_asset_reuse_policy.py tests\test_scene02_zero_ai_acceptance.py -v
 ```
 
-Current baseline QC:
-`projects/puppet-theatre/outputs/cloud-exp-06-autonomous-30s/qc_final_review/shot04_r9/shot04_r9_qc_report.json`.
+## Quality limits and safeguards
 
-## Quality limits
-
-QC does not replace visual review. Reject regressions in temporal flicker,
-identity, texture stability, tearing, duplicate edges, camera/parallax or
-source timing.  No cloud compute, new paid service, or external upload is part
-of the current technique.  Preserve original sources and never rewrite their
-pixels.
+Evaluate every candidate against both the original workprint and the high-quality
+master. A visually sharp output that alters puppet movement, expression, framing
+or timing is a regression and must be rejected. Preserve frozen QC, original
+source hashes, original audio, and explicit authorization gates before any paid
+compute or external upload.
