@@ -1,46 +1,52 @@
 {
-  "checkpoint_id": "scene02-mystic-valley-asset-first-policy-v1",
+  "checkpoint_id": "scene02-mystic-valley-temporal-prep-guides-masks-v1",
   "repository": "home-movie-puppet-restoration",
-  "code_baseline_commit": "dc9a3a2",
+  "code_baseline_commit": "e5e80ef",
   "handover_commit": "pending-push",
   "working_tree_state_at_handover": "clean; project media and outputs remain ignored",
   "active_technique": "TECHNIQUE.md",
   "policy_contract": "docs/source-asset-reuse-policy-frozen-acceptance.json",
   "active_scene_manifest": "docs/infrastructure/scene02-mystic-valley-restoration-manifest.json",
   "workflow_files": [
+    "scripts/benchmark_temporal_film_restoration.py",
+    "scripts/build_scene02_defect_corrected_guides_and_masks.py",
+    "scripts/benchmark_cleaned_guide_vs_raw_guide_propagation.py",
     "scripts/run_scene02_zero_ai_master_restore.py",
     "scripts/run_scene02_poc_comparison.py",
+    "src/puppet_restore/source_defect_qc.py",
     "src/puppet_restore/scene_restoration_manifest.py",
-    "scripts/run_shot03_and_30s_ebsynth.py",
-    "scripts/run_ebsynth_5s_benchmark.py",
-    "scripts/run_video_qc.py",
-    "scripts/assemble_hybrid_30s.py",
-    "src/puppet_restore/ebsynth_propagator.py",
-    "docs/hybrid-reconstruction-strategy.md",
+    "docs/infrastructure/SCENE02_TEMPORAL_PREP_AND_BENCHMARK_REPORT.md",
+    "docs/infrastructure/FUNERAL_VS_MYSTIC_SOURCE_DEFECT_AUDIT.md",
     "docs/infrastructure/SCENE02_MYSTIC_VALLEY_RESTORATION_PLAN.md"
   ],
   "reference_inputs": [
     "projects/puppet-theatre/manifests/smoke-07-asset-registry.json",
-    "projects/puppet-theatre/outputs/smoke-08-funeral-poc",
     "projects/puppet-theatre/outputs/scene-02-0358-0413/master_assets/master_assets_manifest.json",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/defect_corrected_guides_373f/scene02_guides_and_masks_report.json",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/scene02_motion_adaptive_keyframe_schedule.json",
     "projects/puppet-theatre/sources",
     "projects/puppet-theatre/references"
   ],
   "best_known_outputs": [
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/zero_ai_restoration/scene02_zero_ai_metrics.json",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/zero_ai_restoration/scene02_comparison_2panel_orig_vs_zero_ai.mp4",
-    "projects/puppet-theatre/outputs/cloud-exp-06-autonomous-30s/qc_final_review/shot04_r9/shot04_r9_qc_report.json"
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/surgical_hybrid_poc/checkpoints_shot1_single_camera_v3/shot1_f5718_single_camera_restored_1920x808.png",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/defect_corrected_guides_373f/scene02_all_shots_defect_corrected_guides_audit.png",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/separate_motion_masks_373f/scene02_separate_motion_masks_audit.png",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/cleaned_vs_raw_guide_ab_benchmark/cleaned_vs_raw_guide_ab_report.json",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/temporal_restoration_benchmark/temporal_restoration_benchmark_report.json",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/zero_ai_restoration/scene02_zero_ai_metrics.json"
   ],
-  "approval_status": "provisional_pending_owner_visual_review",
+  "approval_status": "shot1_v3_and_temporal_prep_pending_owner_visual_review",
   "known_defects": [
-    "Scene 02 B&W workprint ~360p softness ceiling vs 1080p HD Master across Shots 1-3.",
-    "Shot 2 f=5822 minor lower-jaw splice residual and Shot 3 bright fur highlight warmth addressed in enhanced Direct Master Asset Reuse PoC.",
-    "No automatic cloud GPU provisioning or external AI upload is authorized."
+    "Shot 1 v3 single-camera baseline pending owner visual approval.",
+    "Remaining 5 Shot 2 and 10 Shot 3 motion-adaptive keyframes await Nano Banana quota reset.",
+    "Single-anchor Shot 3 f=6003 head-turn fern bleed confirms semantic mask gating from separate_motion_masks_373f should be enabled in multi-keyframe PatchMatch.",
+    "Shot 2 f=5822 has a minor vertical cheek/hair seam at the removed physical splice tape boundary.",
+    "Cloud RunPod live mode remains OFF and REQ-28 remains open; no cloud jobs authorized for Scene 02."
   ],
   "result_categories": {
     "approved": "owner-approved only",
-    "provisional": "current asset-first zero-AI Scene 02 baseline & PoC pending owner review",
-    "rejected": "non-improving local iteration retained as diagnostic evidence",
+    "provisional": "Shot 1 v3 single-camera baseline, 373 defect-corrected guides, separate masks, and cleaned-vs-raw A/B benchmark pending review",
+    "rejected": "Scene 02 Zero-AI final candidate and Shot 1 direct multi-photo collage retained as preserved diagnostic baselines",
     "experimental": "older direct/generated endpoint and research runs"
   }
 }
