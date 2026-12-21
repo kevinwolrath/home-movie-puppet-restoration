@@ -23,23 +23,39 @@ and per-region method selection.
    - Record frame index, timestamp, SHA-256 hash, viewing angle, mask strategy,
      and observed provenance for every asset. Never mix synthetic outputs into
      canonical observed libraries.
-3. **Source defect recognition & defect-corrected workprint guide (before alignment/compositing):**
+3. **Source defect recognition & Initial Temporal Restoration Wash (before alignment/compositing):**
    - Forensically characterise actual workprint degradation (`src/puppet_restore/source_defect_qc.py`): horizontal directional blur/smearing (`Gy/Gx` gradient anisotropy), horizontal texture banding (`2D FFT` vertical-vs-horizontal HF needle), anisotropic horizontal bandwidth collapse (`bw_y / bw_x`), rectangular macroblocking, and interlacing/analog transfer artifacts.
-   - Build a **defect-corrected workprint guide** (locked-off temporal fusion, regularized horizontal deconvolution, isotropic frequency/banding suppression, deblocking) **before** optical flow, segmentation, texture transfer, propagation, or generative reconstruction.
+   - Apply the reusable **Initial Temporal Restoration Wash** (`src/puppet_restore/temporal_film_wash.py`, `apply_initial_temporal_wash`) to build a **defect-corrected workprint guide** **before** optical flow, segmentation, texture transfer, propagation, or generative reconstruction:
+     - Background-ROI sub-pixel high-pass gate-weave stabilization (`stabilize_gate_weave_ecc`) — removes high-frequency transfer weave while preserving intentional camera pans and puppet movement.
+     - Background-gated rolling-median flash and AGC flicker suppression (`deflicker_bg_gated`) — eliminates transient 1-frame flashes while preserving genuine lighting ramps and skipping optical dissolves.
+     - Flow-gated 3-frame optical-flow outlier infill (`remove_1frame_dirt_and_scratches`) — removes 1-frame dirt, dust, film hair, and VHS dropout streaks while gating on neighbor agreement and flow speed so rapid puppet articulation and water splashes are never eroded.
+     - Per-shot calibrated anisotropic FFT horizontal-smear/banding correction (`apply_anisotropic_fft_correction`) tuned to each shot's measured `Gy/Gx` severity.
    - Preserve the original film content, not the defects introduced by recording, transfer, or compression — never interpret horizontally smeared or rectangular block patterns as authentic photographic foliage, rock, fur, or skin textures, and never simply sharpen transfer artifacts.
-   - Clean localized transfer defects (e.g., Shot 2 physical film splice tape, Shot 3 `f=6009` film scratch) via clean flanking-frame CUDA RAFT-Large interpolation without computing flow on corrupted frames.
+   - Clean localized multi-frame transfer defects (e.g., Shot 2 physical film splice tape) via clean flanking-frame CUDA RAFT-Large interpolation with feathered seamless blending without computing flow on corrupted frames.
    - Align, warp, track and composite genuine Master photographic faces, organic textures and pure material palettes onto the defect-corrected workprint guide while adapting Master assets to the workprint performance (never overriding source expressions or timing).
 4. **Conventional restoration & workprint recovery:**
    - Apply occlusion-aware motion-compensated temporal denoising, Master-matched
-     luminance/contrast curves, restrained unsharp detail recovery, and
-     1982-matched 35mm fine film grain while keeping workprint geometry,
-     movement and audio authoritative.
-5. **Source-guided texture and appearance propagation:**
+     luminance/contrast curves, and restrained detail recovery while keeping
+     workprint geometry, movement and audio authoritative.
+5. **Semantic mask-gated source-guided texture and appearance propagation + Final Temporal Restoration Wash:**
    - Where sparse photographic texture/appearance exemplars need dense temporal
-     propagation across a shot, use source-frame-guided PatchMatch / optical-flow
-     propagation (`src/puppet_restore/ebsynth_propagator.py`,
-     `src/puppet_restore/cloud_a40_worker.py` v2 CUDA RAFT + Guided PatchMatch).
+     propagation across a shot, drive propagation from the **defect-corrected
+     workprint guides** (never raw degraded frames) using source-frame-guided
+     PatchMatch / optical-flow propagation (`src/puppet_restore/ebsynth_propagator.py`,
+     `src/puppet_restore/cloud_a40_worker.py` v2 CUDA RAFT + Guided PatchMatch)
+     with **separate per-frame semantic motion masks** (water, foliage, puppet
+     faces/hair/fur/antennae) to prevent cross-object texture bleeding and
+     motion-adaptive keyframe spacing.
    - Never use generated-endpoint interpolation or rigid extrapolation.
+   - After multi-shot assembly, apply the reusable **Final Temporal Restoration Wash**
+     (`src/puppet_restore/temporal_film_wash.py`, `apply_final_temporal_wash`):
+     - Guarantees pixel-identical pass-through (`max_diff == 0`) for all untouched
+       theatrical Master frames (`untouched_master_indices`).
+     - Operates strictly within editorial shot boundaries (`shot_ranges`) and
+       preserves intentional lighting ramps and dissolves (`skip_deflicker_indices`).
+     - Applies conservative luminance/chroma flicker stabilization, flow-gated
+       micro-shimmer polish (protecting live water and rapid puppet articulation),
+       and restrained 1982 35mm fine film grain unification matched to the Master.
 6. **Selective generative AI (supplementary only, for remaining deficiencies):**
    - Only invoke Nano Banana or other generative models for specific masked,
      localised regions where steps 1–5 are demonstrably insufficient and explicit

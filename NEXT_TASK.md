@@ -1,34 +1,33 @@
-# Next task — Scene 02 (Mystic Valley) Visual Approval & Post-Quota Mask-Gated Multi-Keyframe Restoration
+# Next task — Scene 02 (Mystic Valley) Complete 523-Frame Visual Review & Optional Shot 3 Mid-Turn Polish
 
 ## Objective
 
-1. Obtain owner visual review of the preserved Shot 1 single-camera baseline (`checkpoints_shot1_single_camera_v3`), the 373-frame defect-corrected workprint guides, the separate motion masks, and the cleaned-guide vs raw-guide propagation A/B clips.
-2. Once the Nano Banana quota resets and owner approves proceeding, generate the remaining motion-adaptive keyframes (`5` Shot 2 + `10` Shot 3) using the **defect-corrected guides** (`defect_corrected_guides_373f/frames_1920x808/guide_f*.png`) as Slot 1 composition inputs, and run **mask-gated** Guided PatchMatch propagation driven by the cleaned guides + `separate_motion_masks_373f` to assemble the full 17s Mystic Valley sequence with the pixel-identical HD Master tail (`f=6079..6114`) and untouched original audio.
+Owner reviews the complete 523-frame (`21.81s`, `f=5592..6114`) Mystic Valley production deliverables (standalone restored MP4, Original vs Restored comparison, Before vs After Final Temporal Wash comparison, and FFV1 lossless master) and decides whether to:
+1. Approve Scene 02 as complete and move on to the next scene in the film, or
+2. After the rolling Nano Banana quota resets, generate the `4` deferred Shot 3 mid-turn keyframes (`f=5958, 5971, 5992, 6058`) and re-run Shot 3 propagation only (Shots 1 & 2 are cached under `production_complete_523f/cache_prewash/`) to sharpen the rapid creature shake between `f=5945` and `f=6030`.
 
 ## Required inputs and scope
 
-- Authoritative policies & reports: `AGENTS.md`, `TECHNIQUE.md`, `docs/infrastructure/SCENE02_TEMPORAL_PREP_AND_BENCHMARK_REPORT.md`, `docs/infrastructure/FUNERAL_VS_MYSTIC_SOURCE_DEFECT_AUDIT.md`, `docs/infrastructure/scene02-mystic-valley-restoration-manifest.json`.
-- Prepared reusable scripts:
-  - `scripts/benchmark_temporal_film_restoration.py`
-  - `scripts/build_scene02_defect_corrected_guides_and_masks.py`
-  - `scripts/benchmark_cleaned_guide_vs_raw_guide_propagation.py`
-- Prepared local data assets (gitignored under `projects/puppet-theatre/outputs/scene-02-0358-0413/`):
-  - `surgical_hybrid_poc/checkpoints_shot1_single_camera_v3/shot1_f5718_single_camera_restored_1920x808.png`
-  - `defect_corrected_guides_373f/frames_1920x808/guide_f5706..6078.png`
-  - `separate_motion_masks_373f/masks_f5706..6078.npz`
-  - `scene02_motion_adaptive_keyframe_schedule.json`
-  - `cleaned_vs_raw_guide_ab_benchmark/` (3 A/B comparison MP4s + 3 QC strips)
-- Constraints: Zero paid RunPod jobs without explicit authorization; keep live mode OFF; preserve all completed Emperor's Funeral and Mystic Valley checkpoints untouched.
+- Reusable temporal washes & methodology: `src/puppet_restore/temporal_film_wash.py`, `TECHNIQUE.md`, `AGENTS.md`.
+- Production scripts:
+  - `scripts/build_scene02_complete_523f_guides_and_masks.py`
+  - `scripts/fix_shot2_f5822_seamless_crisp.py`
+  - `scripts/prepare_scene02_keyframe_slots.py`
+  - `scripts/run_scene02_complete_523f_production.py`
+- Deliverables (gitignored under `projects/puppet-theatre/outputs/scene-02-0358-0413/production_complete_523f/`):
+  - `scene02_mystic_valley_complete_523f_restored.mp4`
+  - `scene02_mystic_valley_complete_523f_orig_vs_restored.mp4`
+  - `scene02_mystic_valley_complete_523f_before_vs_after_final_wash.mp4`
+  - `scene02_mystic_valley_complete_523f_lossless_master.mkv`
+  - `scene02_complete_523f_production_report.json`
+  - `scene02_complete_523f_final_qc_contact_sheet.png`
 
 ## Acceptance criteria
 
-- All frozen tests continue to pass (`test_source_defect_removal.py`, `test_source_asset_reuse_policy.py`, `test_scene02_zero_ai_acceptance.py`, `test_repository_handover.py`).
-- Every generated Shot 2 / Shot 3 keyframe uses the defect-corrected guide (never raw smeared workprint) and passes defect-specific QC + single-camera compositing coherence inspection.
-- Full 17s Mystic Valley assembly (`409` frames, `1920×808`, `23.976 fps`) preserves:
-  - Pixel-identical untouched HD Master tail (`f=6079..6114`, `max_diff = 0`).
-  - Untouched original audio timing.
-  - Zero frozen frame runs (`max_frozen_frame_run == 0`), preserved puppet articulation and live water motion, no fern/water bleed onto Jen or the creature, and reduced horizontal defect severity across all shots.
+- All 21 frozen acceptance and temporal wash unit tests pass.
+- Exact `523` frames (`24000/1001 fps`), `1920×808` standalone/lossless resolution, untouched original audio, and pixel-identical HD Master tail (`f=6079..6114`, `max_diff == 0`).
+- Visual review confirms authentic 1982 photographic quality, natural water/puppet motion, zero splice seam at `f=5822`, zero fern-on-creature bleed, and seamless integration into the untouched theatrical Master tail.
 
 ## Completion condition
 
-Owner visually approves the Shot 1 v3 baseline and cleaned-guide temporal prep outputs, then authorizes post-quota generation of the `15` scheduled Shot 2/3 keyframes and local CUDA mask-gated 17s assembly (`$0.00` cloud cost on RTX 4070, or A40 if explicitly approved).
+Owner approves the completed 523-frame Mystic Valley scene or requests targeted Shot 3 mid-turn keyframe polish (`f=5958, 5971, 5992, 6058`) once quota resets.
