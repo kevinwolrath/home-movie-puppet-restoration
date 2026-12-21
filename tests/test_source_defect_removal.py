@@ -89,6 +89,9 @@ def test_agents_md_and_technique_md_enforce_source_defect_recognition() -> None:
         assert "not the defects" in txt or "not authentic photographic" in txt, (
             f"{doc_name} must state that transfer/compression defects are not authentic film content"
         )
+        assert "ghosting" in txt and "inconsistent illumination" in txt, (
+            f"{doc_name} must include compositing coherence, ghosting and inconsistent illumination in visual QC"
+        )
 
 
 @pytest.mark.skipif(not SHOT1_POC_REPORT.exists(), reason="Shot 1 defect removal PoC not generated locally")

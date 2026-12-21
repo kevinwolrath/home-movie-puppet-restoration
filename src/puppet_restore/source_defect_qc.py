@@ -116,6 +116,21 @@ def measure_source_defect_metrics(
     term_blk = block_excess * 3.0
     defect_severity = 0.35 * term_aniso + 0.30 * term_fft + 0.20 * term_bw + 0.10 * term_ac + 0.05 * term_blk
 
+    # 6. Single-camera compositing coherence & illumination/haze indicators:
+    #    - Local contrast uniformity across 4x4 grid (detects misty/hazy collage wash-out patches)
+    #    - Shadow-floor consistency (detects lifted-black hazy compositing seams)
+    gh, gw = H // 4, W // 4
+    tile_stds = []
+    tile_p05s = []
+    for r in range(4):
+        for c in range(4):
+            patch = g[r * gh : (r + 1) * gh, c * gw : (c + 1) * gw]
+            tile_stds.append(float(patch.std()))
+            tile_p05s.append(float(np.percentile(patch, 5)))
+    # High spread of dark-floor across tiles + washed-out low-contrast tiles flags hazy multi-photo blending
+    shadow_floor_iqr = float(np.percentile(tile_p05s, 75) - np.percentile(tile_p05s, 25))
+    local_contrast_cv = float(np.std(tile_stds) / max(float(np.mean(tile_stds)), 1e-4))
+
     out: dict[str, Any] = {
         "anisotropy_gy_over_gx": round(aniso_gy_gx, 4),
         "fft_hstripe_ratio": round(fft_hstripe_ratio, 4),
@@ -128,6 +143,8 @@ def measure_source_defect_metrics(
         "block_boundary_x16": round(blk_x16, 4),
         "block_boundary_y16": round(blk_y16, 4),
         "defect_severity_score": round(float(defect_severity), 4),
+        "shadow_floor_iqr": round(shadow_floor_iqr, 2),
+        "local_contrast_cv": round(local_contrast_cv, 4),
     }
 
     if reference_for_macro_structure is not None:

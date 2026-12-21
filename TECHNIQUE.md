@@ -75,8 +75,4 @@ and per-region method selection.
 
 ## Quality limits and safeguards
 
-Evaluate every candidate against both the original workprint and the high-quality
-master. A visually sharp output that alters puppet movement, expression, framing
-or timing is a regression and must be rejected. Preserve frozen QC, original
-source hashes, original audio, and explicit authorization gates before any paid
-compute or external upload.
+Evaluate every candidate against both the original workprint and the high-quality master. A visually sharp output that alters puppet movement, expression, framing or timing is a regression and must be rejected. Also inspect full-resolution 1:1 crops for compositing coherence, ghosting, overlapping photographic layers, artificial haze, visible seam boundaries, and inconsistent illumination: every restored frame must look like one photograph captured by one camera, not multiple photographs blended together. Where direct asset registration cannot achieve single-camera photographic coherence, use the defect-corrected workprint guide + genuine Master reference sheets to generate a cohesive photographic keyframe rather than forcing a collage. Preserve frozen QC, original source hashes, original audio, and explicit authorization gates before any paid compute or external upload.
