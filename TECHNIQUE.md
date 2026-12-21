@@ -23,15 +23,12 @@ and per-region method selection.
    - Record frame index, timestamp, SHA-256 hash, viewing angle, mask strategy,
      and observed provenance for every asset. Never mix synthetic outputs into
      canonical observed libraries.
-3. **Asset alignment, warping, tracking and compositing:**
-   - Clean transfer defects (e.g., physical film splice tape via clean
-     flanking-frame CUDA RAFT-Large interpolation without computing flow on
-     corrupted frames).
-   - Separate puppet/part, prop, water, rock and foliage regions using
-     optical-flow-tracked masks snapped with edge-preserving Guided Filters.
-   - Align, warp and composite genuine Master photographic faces, textures and
-     pure material palettes onto workprint geometry while adapting Master assets
-     to the workprint performance (never overriding source expressions or timing).
+3. **Source defect recognition & defect-corrected workprint guide (before alignment/compositing):**
+   - Forensically characterise actual workprint degradation (`src/puppet_restore/source_defect_qc.py`): horizontal directional blur/smearing (`Gy/Gx` gradient anisotropy), horizontal texture banding (`2D FFT` vertical-vs-horizontal HF needle), anisotropic horizontal bandwidth collapse (`bw_y / bw_x`), rectangular macroblocking, and interlacing/analog transfer artifacts.
+   - Build a **defect-corrected workprint guide** (locked-off temporal fusion, regularized horizontal deconvolution, isotropic frequency/banding suppression, deblocking) **before** optical flow, segmentation, texture transfer, propagation, or generative reconstruction.
+   - Preserve the original film content, not the defects introduced by recording, transfer, or compression — never interpret horizontally smeared or rectangular block patterns as authentic photographic foliage, rock, fur, or skin textures, and never simply sharpen transfer artifacts.
+   - Clean localized transfer defects (e.g., Shot 2 physical film splice tape, Shot 3 `f=6009` film scratch) via clean flanking-frame CUDA RAFT-Large interpolation without computing flow on corrupted frames.
+   - Align, warp, track and composite genuine Master photographic faces, organic textures and pure material palettes onto the defect-corrected workprint guide while adapting Master assets to the workprint performance (never overriding source expressions or timing).
 4. **Conventional restoration & workprint recovery:**
    - Apply occlusion-aware motion-compensated temporal denoising, Master-matched
      luminance/contrast curves, restrained unsharp detail recovery, and

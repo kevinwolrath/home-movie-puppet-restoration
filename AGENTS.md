@@ -42,6 +42,9 @@ Before restoring any new scene, record the following in the scene restoration ma
 - Regions restorable through direct asset reuse vs regions genuinely requiring generative assistance.
 - The least invasive effective restoration technique selected per region, with explicit written justification for any generative step.
 
+### Mandatory source defect recognition and removal (REQ-08)
+Preserve the original film content, not the defects introduced by its recording, transfer, compression or degradation. Before optical flow, segmentation, texture transfer, propagation or generative reconstruction, forensically inspect the workprint for horizontal directional blur and smearing, rectangular compression macroblocking, anisotropic resolution loss, interlacing/deinterlacing combing, horizontal resampling artifacts, texture banding and analog transfer distortion. Build a defect-corrected workprint guide before restoration and prevent subsequent propagation from reintroducing source transfer defects. Do not interpret rectangular or horizontally smeared patterns as genuine foliage, bark, rocks, fur, skin or costume textures, and do not simply sharpen transfer artifacts. Existing NCC, ECC and sharpness metrics must not reward preserving transfer damage; evaluate candidates with defect-specific QC (`src/puppet_restore/source_defect_qc.py`) calibrated on authentic master frames and controlled synthetic degradation samples.
+
 ## Autonomous quality control (REQ-07)
 
 Evaluate restoration quality against both the original workprint and the high-quality master. Prioritise authenticity, temporal consistency and preservation of the original performance over maximum sharpness or visual attractiveness. A visually impressive result that changes the original performance is a regression.
