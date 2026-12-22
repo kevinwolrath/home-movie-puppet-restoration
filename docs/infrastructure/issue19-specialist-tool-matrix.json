@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "issue": 19,
+  "requirement": "REQ-03",
+  "generated_at_utc": "2026-12-22T12:42:00Z",
+  "deprecated_replaced_approaches": [
+    {
+      "approach": "Custom CUDA/CPU Guided PatchMatch hybrid propagation (regional_puppet_propagator.py, ebsynth_propagator.py, cloud_a40_worker.py)",
+      "status": "rejected_replaced",
+      "reason": "Can only copy/warp pixels from static keyframes; fails on rapid 3D puppet articulation, splashing swimming wakes, swaying foliage, and unseen viewpoints; required endless brittle mask/despill tuning and produced an enhanced-workprint look rather than coherent scene reconstruction."
+    },
+    {
+      "approach": "Whole-frame conventional VHS denoising/sharpening/wash without generative replacement",
+      "status": "rejected_replaced",
+      "reason": "Leaves low-resolution colourised VHS appearance rather than authentic 1982 photographic Master quality."
+    }
+  ],
+  "evaluated_tools": [
+    {
+      "tool_id": "wan2_1_vace_14b",
+      "category": "reference_conditioned_video_generation",
+      "upstream_repo": "https://github.com/ali-vilab/VACE",
+      "hf_model_id": "Wan-AI/Wan2.1-VACE-14B-diffusers",
+      "diffusers_pipeline": "diffusers.WanVACEPipeline",
+      "license": "Apache-2.0 (code and weights; zero gated tokens)",
+      "vram_gb": "40-44 GB on NVIDIA A40 48 GB (with T5 text-encoder CPU offload); ~58 GB un-offloaded on A100 80 GB",
+      "download_size_gb": 34.0,
+      "capabilities": ["multi_reference_R2V", "depth_and_flow_V2V", "masked_video_inpainting_MV2V", "720p_native_synthesis"],
+      "limitations": "4n+1 frame chunks (up to 81f per pass); requires overlapping chunk blending for shots > 81 frames; needs Video Depth Anything depth guide to lock exact source camera/motion.",
+      "decision": "selected_primary",
+      "rationale": "Single open Apache-2.0 foundation DiT natively unifying multi-reference Master image conditioning, temporal depth/motion control, and masked artifact inpainting at 720p on RunPod A40."
+    },
+    {
+      "tool_id": "wan2_1_vace_1_3b",
+      "category": "reference_conditioned_video_generation",
+      "upstream_repo": "https://github.com/ali-vilab/VACE",
+      "hf_model_id": "Wan-AI/Wan2.1-VACE-1.3B-diffusers",
+      "diffusers_pipeline": "diffusers.WanVACEPipeline",
+      "license": "Apache-2.0",
+      "vram_gb": "12-16 GB",
+      "download_size_gb": 5.5,
+      "capabilities": ["multi_reference_R2V", "depth_V2V", "masked_MV2V", "480p_fast_preview"],
+      "limitations": "Lower fine fur/facial micro-detail at 480p vs 14B at 720p.",
+      "decision": "evaluated_comparator",
+      "rationale": "Included in RunPod pilot as fast baseline comparator against Wan2.1-VACE-14B on identical excerpts (REQ-03 comparable visual outputs)."
+    },
+    {
+      "tool_id": "vace_native_masked_inpainting",
+      "category": "video_object_removal_inpainting",
+      "upstream_repo": "https://github.com/ali-vilab/VACE",
+      "hf_model_id": "Wan-AI/Wan2.1-VACE-14B-diffusers",
+      "license": "Apache-2.0",
+      "vram_gb": "Shared with Wan2.1-VACE-14B (zero extra weights)",
+      "download_size_gb": 0.0,
+      "capabilities": ["spatiotemporal_masked_object_removal", "reference_guided_background_and_actor_restoration"],
+      "limitations": "Needs clean dilated artifact mask (f=5723..5746) and unmasked pre/post temporal context (f=5715..5748) so swimming Jen + stalk behind artifact are reconstructed accurately.",
+      "decision": "selected_primary",
+      "rationale": "Removes blurred vertical foreground artifact (f=5723..5746) directly using Apache-2.0 weights already loaded on pod while conditioning on Master S07/S10 & clean temporal frames."
+    },
+    {
+      "tool_id": "propainter_and_diffueraser",
+      "category": "video_object_removal_inpainting",
+      "upstream_repo": "https://github.com/sczhou/ProPainter ; https://github.com/lixiaowen-xw/DiffuEraser",
+      "license": "NTU S-Lab License 1.0 (Non-Commercial; DiffuEraser code Apache-2.0 but requires ProPainter prior)",
+      "vram_gb": "8-14 GB",
+      "download_size_gb": 2.5,
+      "capabilities": ["flow_guided_sparse_transformer_video_inpainting", "diffusion_enhanced_erasure"],
+      "limitations": "Non-commercial NTU S-Lab license; ProPainter alone can soften large holes; DiffuEraser uses SD1.5 backbone.",
+      "decision": "evaluated_comparator",
+      "rationale": "Strong specialist video-erasure prior; documented for owner awareness of non-commercial license and available as fallback comparator if VACE native inpainting leaves any foreground artifact residual."
+    },
+    {
+      "tool_id": "video_depth_anything",
+      "category": "temporal_depth_and_point_tracking",
+      "upstream_repo": "https://github.com/DepthAnything/Video-Depth-Anything",
+      "hf_model_id": "depth-anything/Video-Depth-Anything-Small (Apache-2.0) / depth-anything/Depth-Anything-V2-Small-hf (Apache-2.0)",
+      "license": "Apache-2.0 (Small weights & code; Large weights CC-BY-NC-4.0)",
+      "vram_gb": "4-8 GB",
+      "download_size_gb": 0.2,
+      "capabilities": ["temporally_consistent_monocular_video_depth", "layout_and_occlusion_guidance_for_VACE"],
+      "limitations": "Monocular relative depth; combine with clean artifact-removed guide before extracting Shot 1 depth so the removed artifact leaves zero depth ghost.",
+      "decision": "selected_auxiliary",
+      "rationale": "Provides clean, temporally flicker-free 3D layout & motion guidance from workprint to Wan2.1-VACE without leaking degraded VHS texture."
+    },
+    {
+      "tool_id": "cotracker3_and_raft_large",
+      "category": "temporal_depth_and_point_tracking",
+      "upstream_repo": "https://github.com/facebookresearch/co-tracker ; torchvision.models.optical_flow.raft_large",
+      "license": "CoTracker3: CC-BY-NC-4.0 ; RAFT-Large (torchvision): BSD-3-Clause",
+      "vram_gb": "2-6 GB",
+      "download_size_gb": 0.1,
+      "capabilities": ["dense_point_tracking", "optical_flow_motion_correspondence_qc"],
+      "limitations": "CoTracker3 weights are CC-BY-NC-4.0; RAFT-Large is permissive BSD-3-Clause and already verified in project.",
+      "decision": "selected_auxiliary",
+      "rationale": "RAFT-Large (BSD-3-Clause) measures quantitative motion correspondence, swaying plant trajectories, and temporal flow consistency across reconstructed clips."
+    },
+    {
+      "tool_id": "sam2_1_hiera_large",
+      "category": "video_segmentation_and_matting",
+      "upstream_repo": "https://github.com/facebookresearch/sam2",
+      "hf_model_id": "facebook/sam2.1-hiera-large",
+      "license": "Apache-2.0",
+      "vram_gb": "6-10 GB on RunPod A40",
+      "download_size_gb": 0.9,
+      "capabilities": ["multi_frame_prompted_video_segmentation", "disjoint_artifact_and_actor_mask_tracking"],
+      "limitations": "Hard binary boundary requires matting or diffusion integration for fine fur/water spray.",
+      "decision": "selected_auxiliary",
+      "rationale": "Upgrades from local small model to Hiera-Large on RunPod to produce clean disjoint masks for foreground artifact (f=5723..5746), real swimming Jen, Shot 2 Jen, and Shot 3 furry animal."
+    },
+    {
+      "tool_id": "matanyone",
+      "category": "video_segmentation_and_matting",
+      "upstream_repo": "https://github.com/pq-yang/MatAnyone",
+      "license": "NTU S-Lab License 1.0 (Non-Commercial)",
+      "vram_gb": "4-8 GB",
+      "download_size_gb": 0.4,
+      "capabilities": ["temporal_video_alpha_matting_hair_fur_antennae"],
+      "limitations": "Non-commercial license; only needed if selective foreground/background compositing is required outside unified VACE generation.",
+      "decision": "evaluated_comparator",
+      "rationale": "Best-in-class open specialist for fine hair/fur video matting; retained as optional comparator if unified VACE synthesis requires separate matte compositing."
+    }
+  ]
+}

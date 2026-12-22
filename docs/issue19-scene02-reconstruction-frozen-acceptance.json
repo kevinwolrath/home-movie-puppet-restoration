@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "issue": 19,
+  "frozen_at_utc": "2026-12-22T12:38:00Z",
+  "policy": "FROZEN BEFORE IMPLEMENTATION. Never weaken, edit, or delete assertions to manufacture passing results.",
+  "scene_id": "scene-02-mystic-valley",
+  "authoritative_artifacts": {
+    "scene_graph_json": "docs/infrastructure/scene02-issue19-scene-graph.json",
+    "master_asset_library_json": "docs/infrastructure/scene02-issue19-master-asset-library.json",
+    "quarantine_manifest_json": "projects/puppet-theatre/outputs/scene-02-0358-0413/quarantine_issue19_artifact_mislabelled_as_jen/QUARANTINE_MANIFEST.json",
+    "specialist_tool_matrix_json": "docs/infrastructure/issue19-specialist-tool-matrix.json",
+    "specialist_tool_evaluation_md": "docs/infrastructure/ISSUE19_SPECIALIST_TOOL_EVALUATION.md",
+    "runpod_pilot_plan_json": "docs/infrastructure/issue19-runpod-pilot-plan.json"
+  },
+  "forbidden_quarantined_active_paths": [
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/isolated_puppet_layers/isolated_jen_neutral_bg.mp4",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/isolated_puppet_layers/segmentation_overlay_shot1_and_shot2_jen.mp4",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/complete_523f_prep/verified_keyframes_1920x808/kf_f5730.png",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/complete_523f_prep/verified_keyframes_1920x808/kf_f6058.png"
+  ],
+  "editorial_contract": {
+    "scene_start_frame": 5592,
+    "scene_end_frame": 6114,
+    "total_frames": 523,
+    "target_width": 1920,
+    "target_height": 808,
+    "target_fps_rational": "24000/1001",
+    "master_tail_workprint_range": [6079, 6114],
+    "master_tail_master_range": [7798, 7833],
+    "master_tail_offset": 1719,
+    "master_tail_max_pixel_diff": 0,
+    "dissolve_workprint_range": [6060, 6078]
+  },
+  "pilot_excerpts": {
+    "excerpt_a_shot1_swim_and_artifact": {
+      "workprint_frames": [5672, 5748],
+      "frame_count": 77,
+      "purpose": "Jen swimming toward shore with wake + moving foreground artifact removal (f=5723..5746) + swaying foreground plant",
+      "frozen_visual_review_frames": [5688, 5716, 5728, 5736, 5744]
+    },
+    "excerpt_b_shot2_jen_emerging": {
+      "workprint_frames": [5768, 5839],
+      "frame_count": 72,
+      "purpose": "Jen emerging from pond water with Master Gelfling identity, wet hair, ripples, and zero splice tape (f=5821..5823)",
+      "frozen_visual_review_frames": [5773, 5785, 5803, 5822, 5839]
+    },
+    "excerpt_c_shot3_furry_animal": {
+      "workprint_frames": [5925, 6045],
+      "frame_count": 121,
+      "purpose": "Furry antennaed animal rearing, rapid fur shake, left profile with antennae, and open-mouth vocalization grounded in Master S09",
+      "frozen_visual_review_frames": [5932, 5958, 5975, 5992, 6030]
+    }
+  },
+  "thresholds": {
+    "artifact_upper_band_max_residual_diff": 16.0,
+    "shot1_jen_wake_min_temporal_motion_mad": 2.5,
+    "shot1_swaying_plant_min_motion_mad": 1.2,
+    "pilot_min_motion_correlation_vs_workprint": 0.65,
+    "max_frozen_frame_run": 0,
+    "min_master_assets": 10,
+    "min_exact_match_assets": 5,
+    "max_interframe_luma_flicker_rms": 2.5
+  }
+}

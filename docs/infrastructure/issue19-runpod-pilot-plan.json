@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "issue": 19,
+  "generated_at_utc": "2026-12-22T12:47:25.459831+00:00",
+  "execution_target": "runpod_cloud_gpu",
+  "owner_pc_heavy_gpu_forbidden": true,
+  "uses_batface_authorization": false,
+  "requires_explicit_owner_spending_approval": true,
+  "current_controller_live_mode": false,
+  "previous_funeral_batch_authorization_status": "expired_2026_12_20",
+  "recommended_hardware": {
+    "gpu_type": "NVIDIA A40 (48 GB VRAM, Secure Cloud)",
+    "gpu_count": 1,
+    "verified_prior_rate_usd_per_hr": 0.59,
+    "max_hourly_rate_cap_usd": 0.75,
+    "container_disk_gb": 75,
+    "persistent_storage_gb": 0,
+    "optional_faster_alternative": "NVIDIA A100 80 GB SXM (~$1.59-$2.10/hr, ~2x faster wall-clock, requires raising hourly cap above $0.75/hr)"
+  },
+  "models_and_licenses": [
+    {
+      "id": "Wan-AI/Wan2.1-VACE-14B-diffusers",
+      "license": "Apache-2.0",
+      "gated": false,
+      "download_gb": 34.0
+    },
+    {
+      "id": "Wan-AI/Wan2.1-VACE-1.3B-diffusers",
+      "license": "Apache-2.0",
+      "gated": false,
+      "download_gb": 5.5
+    },
+    {
+      "id": "depth-anything/Depth-Anything-V2-Small-hf",
+      "license": "Apache-2.0",
+      "gated": false,
+      "download_gb": 0.1
+    }
+  ],
+  "pilot_bundle": {
+    "bundle_tar_path": "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_reconstruction/pilot_bundle/work_bundle.tar",
+    "bundle_size_mb": 146.87,
+    "bundle_sha256": "39f284c90ee7b7345b680152a6916dcb73846b5a6c2336323a56423f45f6c51c",
+    "job_spec_path": "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_reconstruction/pilot_bundle/runpod_issue19_pilot_job.json",
+    "worker_script_path": "src/puppet_restore/runpod_vace_pilot_worker.py"
+  },
+  "pilot_excerpts": {
+    "excerpt_a_shot1_swim_and_artifact": {
+      "workprint_frames": [
+        5672,
+        5748
+      ],
+      "frame_count": 77,
+      "master_ref_count": 4
+    },
+    "excerpt_b_shot2_jen_emerging": {
+      "workprint_frames": [
+        5768,
+        5839
+      ],
+      "frame_count": 72,
+      "master_ref_count": 4
+    },
+    "excerpt_c_shot3_furry_animal": {
+      "workprint_frames": [
+        5925,
+        6045
+      ],
+      "frame_count": 121,
+      "master_ref_count": 4
+    }
+  },
+  "time_and_cost_estimate": {
+    "provisioning_and_pip_minutes": 4,
+    "model_download_minutes": 8,
+    "depth_and_vace_14b_plus_1_3b_inference_minutes": 22,
+    "transfer_and_teardown_minutes": 3,
+    "expected_total_minutes": 37,
+    "max_runtime_limit_minutes": 45
+  },
+  "cost_estimate": {
+    "estimated_pilot_usd": 0.37,
+    "worst_case_reservation_usd": 0.95,
+    "proposed_budget_cap_usd": 1.25,
+    "prepaid_balance_remaining_approx_usd": 14.07,
+    "auto_pay_disabled": true,
+    "watchdog_policy": "Requires fresh narrowly scoped supervised local watchdog exception (provider stopAt + terminateOnExit active; REQ-28 remains open)."
+  }
+}

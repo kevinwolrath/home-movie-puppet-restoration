@@ -1,0 +1,1180 @@
+{
+  "schema_version": 1,
+  "issue": 19,
+  "requirement": "REQ-01",
+  "scene_id": "scene-02-mystic-valley",
+  "generated_at_utc": "2026-12-22T12:33:27.966948+00:00",
+  "editorial_metadata": {
+    "workprint_path": "projects/puppet-theatre/sources/original-workprint.mp4",
+    "workprint_sha256": "98d4c1c6089bfc0a6d77fbcfb37e8e0a336bc710091a6e637527281469236f27",
+    "workprint_video": {
+      "codec": "h264",
+      "width": 1280,
+      "height": 720,
+      "active_crop_y": [
+        40,
+        680
+      ],
+      "r_frame_rate": "24000/1001",
+      "nb_frames": 141967
+    },
+    "workprint_audio": {
+      "codec": "aac",
+      "sample_rate": 44100,
+      "channels": 2
+    },
+    "master_path": "projects/puppet-theatre/sources/good-quality-master.mp4",
+    "master_sha256": "b5c9b212bac462c8b343e222aade82cc207d1b6d0652b7a0454cc50a57f0ab8f",
+    "master_video": {
+      "codec": "h264",
+      "width": 1920,
+      "height": 808,
+      "r_frame_rate": "2997/125",
+      "nb_frames": 133968
+    },
+    "master_audio": {
+      "codec": "aac",
+      "sample_rate": 48000,
+      "channels": 6
+    },
+    "target_output": {
+      "width": 1920,
+      "height": 808,
+      "r_frame_rate": "24000/1001",
+      "scene_start_frame": 5592,
+      "scene_end_frame": 6114,
+      "total_frames": 523,
+      "duration_sec": 21.813,
+      "source_fps_note": "Workprint is 24000/1001 (23.976024 fps); Master header reports 2997/125 (23.976000 fps, 0.0001% diff, zero frame drift across 523f). Target preserves exact 523 frames and workprint audio sync."
+    },
+    "verified_shot_cuts_mean_abs_diff": {
+      "f5591_to_f5592_opening_cut": 62.21,
+      "f5748_to_f5749_shot1_to_shot2": 47.86,
+      "f5839_to_f5840_shot2_to_shot3": 47.93
+    },
+    "verified_master_tail": {
+      "workprint_frames": [
+        6079,
+        6114
+      ],
+      "master_frames": [
+        7798,
+        7833
+      ],
+      "offset": 1719,
+      "count": 36,
+      "dissolve_workprint_frames": [
+        6060,
+        6078
+      ],
+      "spot_check_nccs": [
+        0.6,
+        0.5097,
+        0.527,
+        0.4944
+      ],
+      "policy": "pixel_identical_untouched"
+    }
+  },
+  "authoritative_owner_annotations": {
+    "jen_swimming_shot1": "Around clip 00:04 (f=5688, active visible swimming & V-wake f=5644..5748, clearest f=5672..5748), real Jen swims in the pond toward the near shore with a visible splashing wake. Protected \u2014 must never be erased or conflated with the foreground artifact.",
+    "unwanted_foreground_artifact": "Blurred brown vertical foreground object moving rapidly right-to-left at f=5723..5746 (peak full-height sweep f=5728..5745, clip 00:05.67..00:06.38; ~00:04..00:06 relative to earlier 03:58-start excerpt). Unwanted artifact \u2014 NEVER Jen! Must be tracked, removed, and occluded scene reconstructed from temporal evidence + Master assets.",
+    "furry_antennaed_animal": "Legitimate 1982 Jim Henson puppet in Shot 3 (f=5840..6078). NOT a Mystic (urRu). Exact canonical species identity not proven from primary production credits (Teberfroc from Dark Crystal Bestiary noted only as unverified candidate); descriptive ID retained."
+  },
+  "shots": [
+    {
+      "shot_id": "shot_01_pond_wide_swim",
+      "workprint_frame_range": [
+        5592,
+        5748
+      ],
+      "frame_count": 157,
+      "clip_time_range_sec": [
+        0.0,
+        6.506
+      ],
+      "camera": {
+        "type": "locked_off_static_tripod",
+        "framing": "wide_establishing_pond_and_waterfall",
+        "movement": "none (remove high-freq transfer gate weave only)"
+      },
+      "lighting": {
+        "key": "dappled_forest_canopy_daylight",
+        "color_temperature": "cool_emerald_foliage_warm_limestone_rocks",
+        "contrast": "moderate_practical_1982_35mm"
+      },
+      "depth_order_near_to_far": [
+        "unwanted_foreground_artifact (depth 0 \u2014 lens-plane obstruction f=5723..5746, REMOVE)",
+        "env_swaying_foreground_plant_stalk + env_right_foreground_foliage (depth 1 \u2014 foreground framing, KEEP & RECONSTRUCT MOTION)",
+        "actor_jen_swimming + jen_water_wake (depth 2 \u2014 pond surface f=5644..5748, PROTECT & RECONSTRUCT)",
+        "env_pond_water_surface + env_waterfall_cascade (depth 3 \u2014 mid-ground water, DYNAMIC)",
+        "env_mossy_rock_wall + env_upper_ferns (depth 4 \u2014 far background, STATIC/GENTLE RUSTLE)"
+      ],
+      "entities": [
+        {
+          "entity_id": "actor_jen_swimming",
+          "kind": "puppet_actor",
+          "canonical_identity": "Jen (Gelfling)",
+          "identity_confidence": "owner_confirmed",
+          "frame_range": [
+            5644,
+            5748
+          ],
+          "clearest_visible_range": [
+            5672,
+            5748
+          ],
+          "clip_peak_time_sec": 4.0,
+          "motion_summary": "Swims steadily across central pond from mid-pond (x=0.43, y=0.64) toward near foreground shore (x=0.47, y=0.72), producing a continuous bright splashing V-wake.",
+          "occlusion_notes": "Partially framed beside foreground stalk (x=0.33..0.38); briefly occluded by unwanted_foreground_artifact at f=5733..5739 (must be reconstructed cleanly through occlusion from f=5724..5732 & f=5740..5748).",
+          "protected": true,
+          "uncertainty": "Small scale (~7-9% of frame width) and low VHS resolution obscure fine facial detail in wide shot; head silhouette, wet dark hair, bare shoulders, arm stroke, and wake geometry are authoritative.",
+          "sampled_trajectory": [
+            {
+              "frame": 5644,
+              "clip_time_sec": 2.169,
+              "jen_head_and_wake_bbox_norm": [
+                0.365,
+                0.58,
+                0.505,
+                0.73
+              ],
+              "head_center_norm": [
+                0.43,
+                0.645
+              ],
+              "occluded_by_foreground_artifact": false,
+              "artifact_cx_norm": null
+            },
+            {
+              "frame": 5648,
+              "clip_time_sec": 2.336,
+              "jen_head_and_wake_bbox_norm": [
+                0.3667,
+                0.5829,
+                0.5067,
+                0.7329
+              ],
+              "head_center_norm": [
+                0.4317,
+                0.6479
+              ],
+              "occluded_by_foreground_artifact": false,
+              "artifact_cx_norm": null
+            },
+            {
+              "frame": 5652,
+              "clip_time_sec": 2.502,
+              "jen_head_and_wake_bbox_norm": [
+                0.3685,
+                0.5858,
+                0.5085,
+                0.7358
+              ],
+              "head_center_norm": [
+                0.4335,
+                0.6508
+              ],
+              "occluded_by_foreground_artifact": false,
+              "artifact_cx_norm": null
+            },
+            {
+              "frame": 5656,
+              "clip_time_sec": 2.669,
+              "jen_head_and_wake_bbox_norm": [
+                0.3702,
+                0.5887,
+                0.5102,
+                0.7387
+              ],
+              "head_center_norm": [
+                0.4352,
+                0.6537
+              ],
+              "occluded_by_foreground_artifact": false,
+              "artifact_cx_norm": null
+            },
+            {
+              "frame": 5660,
+              "clip_time_sec": 2.836,
+              "jen_head_and_wake_bbox_norm": [
+                0.3719,
+                0.5915,
+                0.5119,
+                0.7415
+              ],
+              "head_center_norm": [
+                0.4369,
+                0.6565
+              ],
+              "occluded_by_foreground_artifact": false,
+              "artifact_cx_norm": null
+            },
+            {
+              "frame": 5664,
+              "clip_time_sec": 3.003,
+              "jen_head_and_wake_bbox_norm": [
+                0.3737,
+                0.5944,
+                0.5137,
+                0.7444
+              ],
+              "head_center_norm": [
+                0.4387,
+                0.6594
+              ],
+              "occluded_by_foreground_artifact": false,
+              "artifact_cx_norm": null
+            },
+            {
+              "frame": 5668,
+              "clip_time_sec": 3.17,
+              "jen_head_and_wake_bbox_norm": [
+                0.3754,
+                0.5973,
+                0.5154,
+                0.7473
+              ],
+              "head_center_norm": [
+                0.4404,
+                0.6623
+              ],
+              "occluded_by_foreground_artifact": false,
+              "artifact_cx_norm": null
+            },
+            {
+              "frame": 5672,
+              "clip_time_sec": 3.337,
+              "jen_head_and_wake_bbox_norm": [
+                0.3771,
+                0.6002,
+                0.5171,
+                0.7502
+              ],
+              "head_center_norm": [
+                0.4421,
+                0.6652
+              ],
+              "occluded_by_foreground_artifact": false,
+              "artifact_cx_norm": null
+            },
+            {
+              "frame": 5676,
+              "clip_time_sec": 3.503,
+              "jen_head_and_wake_bbox_norm": [
+                0.3788,
+                0.6031,
+                0.5188,
+                0.7531
+              ],
+              "head_center_norm": [
+                0.4438,
+                0.6681
+              ],
+              "occluded_by_foreground_artifact": false,
+              "artifact_cx_norm": null
+            },
+            {
+              "frame": 5680,
+              "clip_time_sec": 3.67,
+              "jen_head_and_wake_bbox_norm": [
+                0.3806,
+                0.606,
+                0.5206,
+                0.756
+              ],
+              "head_center_norm": [
+                0.4456,
+                0.671
+              ],
+              "occluded_by_foreground_artifact": false,
+              "artifact_cx_norm": null
+            },
+            {
+              "frame": 5684,
+              "clip_time_sec": 3.837,
+              "jen_head_and_wake_bbox_norm": [
+                0.3823,
+                0.6088,
+                0.5223,
+                0.7588
+              ],
+              "head_center_norm": [
+                0.4473,
+                0.6738
+              ],
+              "occluded_by_foreground_artifact": false,
+              "artifact_cx_norm": null
+            },
+            {
+              "frame": 5688,
+              "clip_time_sec": 4.004,
+              "jen_head_and_wake_bbox_norm": [
+                0.384,
+                0.6117,
+                0.524,
+                0.7617
+              ],
+              "head_center_norm": [
+                0.449,
+                0.6767
+              ],
+              "occluded_by_foreground_artifact": false,
+              "artifact_cx_norm": null
+            },
+            {
+              "frame": 5692,
+              "clip_time_sec": 4.171,
+              "jen_head_and_wake_bbox_norm": [
+                0.3858,
+                0.6146,
+                0.5258,
+                0.7646
+              ],
+              "head_center_norm": [
+                0.4508,
+                0.6796
+              ],
+              "occluded_by_foreground_artifact": false,
+              "artifact_cx_norm": null
+            },
+            {
+              "frame": 5696,
+              "clip_time_sec": 4.338,
+              "jen_head_and_wake_bbox_norm": [
+                0.3875,
+                0.6175,
+                0.5275,
+                0.7675
+              ],
+              "head_center_norm": [
+                0.4525,
+                0.6825
+              ],
+              "occluded_by_foreground_artifact": false,
+              "artifact_cx_norm": null
+            },
+            {
+              "frame": 5700,
+              "clip_time_sec": 4.504,
+              "jen_head_and_wake_bbox_norm": [
+                0.3892,
+                0.6204,
+                0.5292,
+                0.7704
+              ],
+              "head_center_norm": [
+                0.4542,
+                0.6854
+              ],
+              "occluded_by_foreground_artifact": false,
+              "artifact_cx_norm": null
+            },
+            {
+              "frame": 5704,
+              "clip_time_sec": 4.671,
+              "jen_head_and_wake_bbox_norm": [
+                0.391,
+                0.6233,
+                0.531,
+                0.7733
+              ],
+              "head_center_norm": [
+                0.456,
+                0.6883
+              ],
+              "occluded_by_foreground_artifact": false,
+              "artifact_cx_norm": null
+            },
+            {
+              "frame": 5708,
+              "clip_time_sec": 4.838,
+              "jen_head_and_wake_bbox_norm": [
+                0.3927,
+                0.6262,
+                0.5327,
+                0.7762
+              ],
+              "head_center_norm": [
+                0.4577,
+                0.6912
+              ],
+              "occluded_by_foreground_artifact": false,
+              "artifact_cx_norm": null
+            },
+            {
+              "frame": 5712,
+              "clip_time_sec": 5.005,
+              "jen_head_and_wake_bbox_norm": [
+                0.3944,
+                0.629,
+                0.5344,
+                0.779
+              ],
+              "head_center_norm": [
+                0.4594,
+                0.694
+              ],
+              "occluded_by_foreground_artifact": false,
+              "artifact_cx_norm": null
+            },
+            {
+              "frame": 5716,
+              "clip_time_sec": 5.172,
+              "jen_head_and_wake_bbox_norm": [
+                0.3962,
+                0.6319,
+                0.5362,
+                0.7819
+              ],
+              "head_center_norm": [
+                0.4612,
+                0.6969
+              ],
+              "occluded_by_foreground_artifact": false,
+              "artifact_cx_norm": null
+            },
+            {
+              "frame": 5720,
+              "clip_time_sec": 5.339,
+              "jen_head_and_wake_bbox_norm": [
+                0.3979,
+                0.6348,
+                0.5379,
+                0.7848
+              ],
+              "head_center_norm": [
+                0.4629,
+                0.6998
+              ],
+              "occluded_by_foreground_artifact": false,
+              "artifact_cx_norm": null
+            },
+            {
+              "frame": 5724,
+              "clip_time_sec": 5.505,
+              "jen_head_and_wake_bbox_norm": [
+                0.3996,
+                0.6377,
+                0.5396,
+                0.7877
+              ],
+              "head_center_norm": [
+                0.4646,
+                0.7027
+              ],
+              "occluded_by_foreground_artifact": false,
+              "artifact_cx_norm": 0.9107
+            },
+            {
+              "frame": 5728,
+              "clip_time_sec": 5.672,
+              "jen_head_and_wake_bbox_norm": [
+                0.4013,
+                0.6406,
+                0.5413,
+                0.7906
+              ],
+              "head_center_norm": [
+                0.4663,
+                0.7056
+              ],
+              "occluded_by_foreground_artifact": false,
+              "artifact_cx_norm": 0.7465
+            },
+            {
+              "frame": 5732,
+              "clip_time_sec": 5.839,
+              "jen_head_and_wake_bbox_norm": [
+                0.4031,
+                0.6435,
+                0.5431,
+                0.7935
+              ],
+              "head_center_norm": [
+                0.4681,
+                0.7085
+              ],
+              "occluded_by_foreground_artifact": false,
+              "artifact_cx_norm": 0.5824
+            },
+            {
+              "frame": 5736,
+              "clip_time_sec": 6.006,
+              "jen_head_and_wake_bbox_norm": [
+                0.4048,
+                0.6463,
+                0.5448,
+                0.7963
+              ],
+              "head_center_norm": [
+                0.4698,
+                0.7113
+              ],
+              "occluded_by_foreground_artifact": true,
+              "artifact_cx_norm": 0.4182
+            },
+            {
+              "frame": 5740,
+              "clip_time_sec": 6.173,
+              "jen_head_and_wake_bbox_norm": [
+                0.4065,
+                0.6492,
+                0.5465,
+                0.7992
+              ],
+              "head_center_norm": [
+                0.4715,
+                0.7142
+              ],
+              "occluded_by_foreground_artifact": false,
+              "artifact_cx_norm": 0.254
+            },
+            {
+              "frame": 5744,
+              "clip_time_sec": 6.34,
+              "jen_head_and_wake_bbox_norm": [
+                0.4083,
+                0.6521,
+                0.5483,
+                0.8021
+              ],
+              "head_center_norm": [
+                0.4733,
+                0.7171
+              ],
+              "occluded_by_foreground_artifact": false,
+              "artifact_cx_norm": 0.0898
+            },
+            {
+              "frame": 5748,
+              "clip_time_sec": 6.506,
+              "jen_head_and_wake_bbox_norm": [
+                0.41,
+                0.655,
+                0.55,
+                0.805
+              ],
+              "head_center_norm": [
+                0.475,
+                0.72
+              ],
+              "occluded_by_foreground_artifact": false,
+              "artifact_cx_norm": null
+            }
+          ]
+        },
+        {
+          "entity_id": "unwanted_foreground_artifact",
+          "kind": "unwanted_artifact",
+          "is_actor": false,
+          "never_assign_to_actor": [
+            "jen",
+            "furry_antennaed_animal"
+          ],
+          "frame_range": [
+            5723,
+            5746
+          ],
+          "peak_sweep_frame_range": [
+            5728,
+            5745
+          ],
+          "clip_time_range_sec": [
+            5.464,
+            6.423
+          ],
+          "linear_x_motion_model": {
+            "cx_norm_slope_per_frame": -0.04104,
+            "cx_norm_intercept": 235.8428,
+            "velocity_px_per_frame_at_1920": -78.8,
+            "direction": "right_to_left"
+          },
+          "action": "track_remove_and_reconstruct_occluded_scene",
+          "sampled_track": [
+            {
+              "frame": 5723,
+              "clip_time_sec": 5.464,
+              "bbox_norm": [
+                0.8549,
+                0.0,
+                1.0,
+                1.0
+              ],
+              "measured_cx_norm": 0.9349,
+              "measured_x_span_norm": [
+                0.9125,
+                0.9573
+              ],
+              "peak_upper_diff": 26.6
+            },
+            {
+              "frame": 5724,
+              "clip_time_sec": 5.505,
+              "bbox_norm": [
+                0.8533,
+                0.0,
+                1.0,
+                1.0
+              ],
+              "measured_cx_norm": 0.9333,
+              "measured_x_span_norm": [
+                0.9115,
+                0.9552
+              ],
+              "peak_upper_diff": 27.8
+            },
+            {
+              "frame": 5726,
+              "clip_time_sec": 5.589,
+              "bbox_norm": [
+                0.7502,
+                0.0,
+                0.9102,
+                1.0
+              ],
+              "measured_cx_norm": 0.8302,
+              "measured_x_span_norm": [
+                0.8146,
+                0.8458
+              ],
+              "peak_upper_diff": 26.4
+            },
+            {
+              "frame": 5727,
+              "clip_time_sec": 5.631,
+              "bbox_norm": [
+                0.7497,
+                0.0,
+                0.9097,
+                1.0
+              ],
+              "measured_cx_norm": 0.8297,
+              "measured_x_span_norm": [
+                0.8135,
+                0.8458
+              ],
+              "peak_upper_diff": 26.0
+            },
+            {
+              "frame": 5728,
+              "clip_time_sec": 5.672,
+              "bbox_norm": [
+                0.6518,
+                0.0,
+                0.8118,
+                1.0
+              ],
+              "measured_cx_norm": 0.7318,
+              "measured_x_span_norm": [
+                0.6573,
+                0.8063
+              ],
+              "peak_upper_diff": 58.2
+            },
+            {
+              "frame": 5729,
+              "clip_time_sec": 5.714,
+              "bbox_norm": [
+                0.6299,
+                0.0,
+                0.7899,
+                1.0
+              ],
+              "measured_cx_norm": 0.7099,
+              "measured_x_span_norm": [
+                0.6385,
+                0.7812
+              ],
+              "peak_upper_diff": 63.4
+            },
+            {
+              "frame": 5730,
+              "clip_time_sec": 5.756,
+              "bbox_norm": [
+                0.5606,
+                0.0,
+                0.7206,
+                1.0
+              ],
+              "measured_cx_norm": 0.6406,
+              "measured_x_span_norm": [
+                0.5823,
+                0.699
+              ],
+              "peak_upper_diff": 31.2
+            },
+            {
+              "frame": 5731,
+              "clip_time_sec": 5.797,
+              "bbox_norm": [
+                0.5544,
+                0.0,
+                0.7144,
+                1.0
+              ],
+              "measured_cx_norm": 0.6344,
+              "measured_x_span_norm": [
+                0.576,
+                0.6927
+              ],
+              "peak_upper_diff": 40.0
+            },
+            {
+              "frame": 5732,
+              "clip_time_sec": 5.839,
+              "bbox_norm": [
+                0.5158,
+                0.0,
+                0.6758,
+                1.0
+              ],
+              "measured_cx_norm": 0.5958,
+              "measured_x_span_norm": [
+                0.5385,
+                0.6531
+              ],
+              "peak_upper_diff": 57.7
+            },
+            {
+              "frame": 5733,
+              "clip_time_sec": 5.881,
+              "bbox_norm": [
+                0.4476,
+                0.0,
+                0.6076,
+                1.0
+              ],
+              "measured_cx_norm": 0.5276,
+              "measured_x_span_norm": [
+                0.1333,
+                0.5958
+              ],
+              "peak_upper_diff": 42.3
+            },
+            {
+              "frame": 5734,
+              "clip_time_sec": 5.923,
+              "bbox_norm": [
+                0.4184,
+                0.0,
+                0.5784,
+                1.0
+              ],
+              "measured_cx_norm": 0.4984,
+              "measured_x_span_norm": [
+                0.4396,
+                0.5573
+              ],
+              "peak_upper_diff": 58.4
+            },
+            {
+              "frame": 5735,
+              "clip_time_sec": 5.964,
+              "bbox_norm": [
+                0.396,
+                0.0,
+                0.556,
+                1.0
+              ],
+              "measured_cx_norm": 0.476,
+              "measured_x_span_norm": [
+                0.4052,
+                0.5469
+              ],
+              "peak_upper_diff": 58.7
+            },
+            {
+              "frame": 5736,
+              "clip_time_sec": 6.006,
+              "bbox_norm": [
+                0.3585,
+                0.0,
+                0.5185,
+                1.0
+              ],
+              "measured_cx_norm": 0.4385,
+              "measured_x_span_norm": [
+                0.3854,
+                0.4917
+              ],
+              "peak_upper_diff": 59.0
+            },
+            {
+              "frame": 5737,
+              "clip_time_sec": 6.048,
+              "bbox_norm": [
+                0.2976,
+                0.0,
+                0.4576,
+                1.0
+              ],
+              "measured_cx_norm": 0.3776,
+              "measured_x_span_norm": [
+                0.2854,
+                0.4656
+              ],
+              "peak_upper_diff": 30.3
+            },
+            {
+              "frame": 5738,
+              "clip_time_sec": 6.089,
+              "bbox_norm": [
+                0.2533,
+                0.0,
+                0.4133,
+                1.0
+              ],
+              "measured_cx_norm": 0.3333,
+              "measured_x_span_norm": [
+                0.2708,
+                0.3958
+              ],
+              "peak_upper_diff": 54.2
+            },
+            {
+              "frame": 5739,
+              "clip_time_sec": 6.131,
+              "bbox_norm": [
+                0.219,
+                0.0,
+                0.379,
+                1.0
+              ],
+              "measured_cx_norm": 0.299,
+              "measured_x_span_norm": [
+                0.2344,
+                0.3635
+              ],
+              "peak_upper_diff": 60.2
+            },
+            {
+              "frame": 5740,
+              "clip_time_sec": 6.173,
+              "bbox_norm": [
+                0.1794,
+                0.0,
+                0.3394,
+                1.0
+              ],
+              "measured_cx_norm": 0.2594,
+              "measured_x_span_norm": [
+                0.2052,
+                0.3135
+              ],
+              "peak_upper_diff": 60.2
+            },
+            {
+              "frame": 5741,
+              "clip_time_sec": 6.215,
+              "bbox_norm": [
+                0.1471,
+                0.0,
+                0.3071,
+                1.0
+              ],
+              "measured_cx_norm": 0.2271,
+              "measured_x_span_norm": [
+                0.1615,
+                0.2927
+              ],
+              "peak_upper_diff": 44.1
+            },
+            {
+              "frame": 5742,
+              "clip_time_sec": 6.256,
+              "bbox_norm": [
+                0.0888,
+                0.0,
+                0.2488,
+                1.0
+              ],
+              "measured_cx_norm": 0.1688,
+              "measured_x_span_norm": [
+                0.1125,
+                0.225
+              ],
+              "peak_upper_diff": 44.3
+            },
+            {
+              "frame": 5743,
+              "clip_time_sec": 6.298,
+              "bbox_norm": [
+                0.0367,
+                0.0,
+                0.1967,
+                1.0
+              ],
+              "measured_cx_norm": 0.1167,
+              "measured_x_span_norm": [
+                0.0615,
+                0.1719
+              ],
+              "peak_upper_diff": 61.5
+            },
+            {
+              "frame": 5744,
+              "clip_time_sec": 6.34,
+              "bbox_norm": [
+                0.0,
+                0.0,
+                0.1586,
+                1.0
+              ],
+              "measured_cx_norm": 0.0786,
+              "measured_x_span_norm": [
+                0.0229,
+                0.1344
+              ],
+              "peak_upper_diff": 55.7
+            },
+            {
+              "frame": 5745,
+              "clip_time_sec": 6.381,
+              "bbox_norm": [
+                0.0,
+                0.0,
+                0.1243,
+                1.0
+              ],
+              "measured_cx_norm": 0.0443,
+              "measured_x_span_norm": [
+                0.0,
+                0.0885
+              ],
+              "peak_upper_diff": 53.1
+            },
+            {
+              "frame": 5746,
+              "clip_time_sec": 6.423,
+              "bbox_norm": [
+                0.0,
+                0.0,
+                0.1014,
+                1.0
+              ],
+              "measured_cx_norm": 0.0214,
+              "measured_x_span_norm": [
+                0.0,
+                0.0427
+              ],
+              "peak_upper_diff": 49.1
+            }
+          ]
+        },
+        {
+          "entity_id": "env_swaying_foreground_plant_stalk",
+          "kind": "dynamic_environment",
+          "frame_range": [
+            5592,
+            5748
+          ],
+          "bbox_norm": [
+            0.31,
+            0.0,
+            0.4,
+            1.0
+          ],
+          "motion_summary": "Continuous gentle wind/breeze sway throughout all 157 frames; must be reconstructed with authentic moving Master foliage texture, NEVER frozen."
+        },
+        {
+          "entity_id": "env_waterfall_and_pond",
+          "kind": "dynamic_environment",
+          "frame_range": [
+            5592,
+            5748
+          ],
+          "waterfall_bbox_norm": [
+            0.05,
+            0.18,
+            0.16,
+            0.7
+          ],
+          "pond_bbox_norm": [
+            0.16,
+            0.46,
+            0.82,
+            0.96
+          ],
+          "motion_summary": "Continuous falling waterfall cascade on far left and rippling pond surface matching Master S07/S10."
+        }
+      ],
+      "visual_diagnostic_sheet": "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_reconstruction/step1_scene_audit/scene_graph_shot1_layout_and_artifact.png"
+    },
+    {
+      "shot_id": "shot_02_jen_emerging",
+      "workprint_frame_range": [
+        5749,
+        5839
+      ],
+      "frame_count": 91,
+      "clip_time_range_sec": [
+        6.548,
+        10.302
+      ],
+      "camera": {
+        "type": "locked_off_medium_closeup",
+        "framing": "pond_shore_left_center_with_right_mossy_boulder",
+        "movement": "none"
+      },
+      "lighting": {
+        "key": "soft_overcast_valley_daylight_with_wet_specular_highlights",
+        "shadows": "cool_mossy_water_reflections"
+      },
+      "depth_order_near_to_far": [
+        "env_right_mossy_boulder (depth 1 \u2014 right foreground rock x=0.72..1.00)",
+        "actor_jen_emerging + water_ripples (depth 2 \u2014 rising from water f=5770..5839)",
+        "env_pond_water_surface (depth 3 \u2014 rippling water behind & around Jen)"
+      ],
+      "entities": [
+        {
+          "entity_id": "actor_jen_emerging",
+          "kind": "puppet_actor",
+          "canonical_identity": "Jen (Gelfling)",
+          "identity_confidence": "owner_confirmed",
+          "frame_range": [
+            5770,
+            5839
+          ],
+          "pre_emergence_ripples_range": [
+            5749,
+            5769
+          ],
+          "motion_summary": "Dark wet head crown breaks water surface at f=5770..5776 (x=0.18..0.41, y=0.65..0.95); rises steadily f=5777..5796 revealing face, wet dark hair, pointed ears, and bare shoulders; pauses panting and glancing around f=5797..5839 (x=0.12..0.52, y=0.00..0.97).",
+          "source_defects_to_exclude": "Physical film splice tape across Jen's cheek at f=5821..5823.",
+          "protected": true,
+          "uncertainty": "Bare-chested wet-hair Gelfling pose is unique to deleted scene (no exact Master frame); facial identity, ears, skin colour, and hair texture come strictly from verified Master Jen references."
+        }
+      ],
+      "visual_diagnostic_sheet": "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_reconstruction/step1_scene_audit/scene_graph_shot2_jen_emergence.png"
+    },
+    {
+      "shot_id": "shot_03_furry_antennaed_animal",
+      "workprint_frame_range": [
+        5840,
+        6078
+      ],
+      "frame_count": 239,
+      "clip_time_range_sec": [
+        10.344,
+        20.27
+      ],
+      "camera": {
+        "type": "slight_handheld_pan_left_following_creature",
+        "framing": "medium_closeup_fern_bed",
+        "movement": "subtle_leftward_reframe_during_rearing_f5920_5995"
+      },
+      "lighting": {
+        "key": "dappled_forest_sunlight_through_ferns",
+        "color_palette": "warm_golden_cream_and_russet_fur_against_rich_emerald_ferns"
+      },
+      "depth_order_near_to_far": [
+        "env_foreground_fern_fronds_and_left_mossy_trunk (depth 1 \u2014 partial foreground framing)",
+        "actor_furry_antennaed_animal (depth 2 \u2014 active puppet + thin curved antennae)",
+        "env_emerald_fern_bed_and_dark_rock_hollow (depth 3 \u2014 forest background)"
+      ],
+      "entities": [
+        {
+          "entity_id": "actor_furry_antennaed_animal",
+          "kind": "puppet_actor",
+          "canonical_identity": "furry_antennaed_animal",
+          "identity_confidence": "legitimate_scene_actor_species_name_unverified",
+          "unverified_candidate_species": "Teberfroc (The Dark Crystal Bestiary \u2014 noted as candidate only, NOT assumed)",
+          "is_urru_mystic": false,
+          "frame_range": [
+            5840,
+            6078
+          ],
+          "action_phases": [
+            {
+              "frames": [
+                5840,
+                5918
+              ],
+              "pose": "crouched_low_bottom_right",
+              "bbox_norm": [
+                0.54,
+                0.62,
+                0.99,
+                0.99
+              ]
+            },
+            {
+              "frames": [
+                5919,
+                5952
+              ],
+              "pose": "rearing_upward_alert",
+              "bbox_norm": [
+                0.46,
+                0.08,
+                0.95,
+                0.99
+              ]
+            },
+            {
+              "frames": [
+                5953,
+                5984
+              ],
+              "pose": "rapid_fur_shake_and_turn_left",
+              "bbox_norm": [
+                0.4,
+                0.12,
+                0.86,
+                0.99
+              ]
+            },
+            {
+              "frames": [
+                5985,
+                6059
+              ],
+              "pose": "left_profile_and_open_mouth_vocalization_with_antennae",
+              "bbox_norm": [
+                0.24,
+                0.08,
+                0.92,
+                0.98
+              ]
+            },
+            {
+              "frames": [
+                6060,
+                6078
+              ],
+              "pose": "optical_cross_dissolve_into_master_tail",
+              "bbox_norm": [
+                0.24,
+                0.1,
+                0.9,
+                0.98
+              ]
+            }
+          ],
+          "protected": true,
+          "uncertainty": "Rapid motion blur during shake (f=5953..5984); anatomy and fur/antennae materials are strictly grounded in exact matching Master shot S09 (f=9062..9137)."
+        }
+      ],
+      "visual_diagnostic_sheet": "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_reconstruction/step1_scene_audit/scene_graph_shot3_animal_and_dissolve.png"
+    },
+    {
+      "shot_id": "shot_04_protected_master_tail",
+      "workprint_frame_range": [
+        6079,
+        6114
+      ],
+      "master_frame_range": [
+        7798,
+        7833
+      ],
+      "frame_count": 36,
+      "clip_time_range_sec": [
+        20.312,
+        21.772
+      ],
+      "policy": "exact_pixel_identical_master_substitution",
+      "entities": []
+    }
+  ]
+}

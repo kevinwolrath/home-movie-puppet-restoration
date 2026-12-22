@@ -1,0 +1,316 @@
+"""REQ-08: Package the non-billable Issue #19 RunPod Short Representative Reconstruction Pilot.
+
+Prepares:
+  1. Three short representative pilot excerpts (zero quarantined assets!):
+     - Excerpt A (`f=5672..5748`, 77f / 3.21s): Shot 1 real swimming Jen + wake + moving
+       foreground artifact (`f=5723..5746`) disjoint artifact masks + swaying foreground plant.
+     - Excerpt B (`f=5768..5839`, 72f / 3.00s): Shot 2 Jen emerging (with f=5821..5823 splice cleaned).
+     - Excerpt C (`f=5925..6045`, 121f / 5.05s): Shot 3 furry antennaed animal rearing, shaking,
+       left profile with antennae, and open-mouth vocalization.
+  2. Verified SHA-256 Master reference images from `scene02-issue19-master-asset-library.json`.
+  3. Clean `work_bundle.tar` + ready-to-submit `cloud-gpu-controller` JobSpec JSON.
+  4. `docs/infrastructure/issue19-runpod-pilot-plan.json` with exact model IDs, licenses,
+     storage/VRAM requirements, runtime, cost estimate, and spending safeguards.
+
+Does NOT provision or launch any billable RunPod GPU (live_enabled stays OFF until owner approves!).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import tarfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+WP_PATH = ROOT / "projects/puppet-theatre/sources/original-workprint.mp4"
+OUT_ROOT = ROOT / "projects/puppet-theatre/outputs/scene-02-0358-0413"
+GUIDES_DIR = OUT_ROOT / "complete_523f_prep/guides_1920x808"
+PILOT_BUNDLE_DIR = OUT_ROOT / "issue19_reconstruction/pilot_bundle"
+SCENE_GRAPH_PATH = ROOT / "docs/infrastructure/scene02-issue19-scene-graph.json"
+ASSET_LIB_PATH = ROOT / "docs/infrastructure/scene02-issue19-master-asset-library.json"
+PLAN_JSON = ROOT / "docs/infrastructure/issue19-runpod-pilot-plan.json"
+WORKER_PATH = ROOT / "src/puppet_restore/runpod_vace_pilot_worker.py"
+
+PINNED_PYTORCH_IMAGE = (
+    "pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime"
+    "@sha256:c8268a92a69bd500f8be0e665b2630ee006dadaf7bfbc24249141b15ff622755"
+)
+
+
+def _sha256(p: Path) -> str:
+    h = hashlib.sha256()
+    with p.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def main() -> None:
+    PILOT_BUNDLE_DIR.mkdir(parents=True, exist_ok=True)
+    stage = PILOT_BUNDLE_DIR / "staged_inputs"
+    stage.mkdir(parents=True, exist_ok=True)
+
+    sg = json.loads(SCENE_GRAPH_PATH.read_text(encoding="utf-8"))
+    lib = json.loads(ASSET_LIB_PATH.read_text(encoding="utf-8"))
+    assets_by_id = {a["asset_id"]: a for a in lib["assets"]}
+
+    # Extract linear artifact track from authoritative REQ-01 Scene Graph
+    s1_ents = {e["entity_id"]: e for e in sg["shots"][0]["entities"]}
+    art_model = s1_ents["unwanted_foreground_artifact"]["linear_x_motion_model"]
+    art_slope = float(art_model["cx_norm_slope_per_frame"])
+    art_intercept = float(art_model["cx_norm_intercept"])
+
+    excerpts_cfg = {
+        "excerpt_a_shot1_swim_and_artifact": {
+            "frames": [5672, 5748],
+            "has_artifact_masks": True,
+            "reference_images": [
+                "master_s07_waterfall_mossy_rocks_tail_exact.png",
+                "master_s10_pond_water_ripples_and_mossy_boulder.png",
+                "master_s07_jen_valley_daylight_medium.png",
+                "master_s08_swaying_valley_vegetation_and_stream.png",
+            ],
+            "prompt": (
+                "Authentic 1982 35mm practical cinema shot from The Dark Crystal, locked-off wide camera in the "
+                "lush Mystic Valley waterfall pond. Mossy limestone rock wall, white waterfall cascade on far left, "
+                "swaying green leafy plant stalk in foreground, cool rippling emerald pond water. Small Gelfling puppet "
+                "Jen with dark wet hair swimming steadily through the central pond toward the near shore leaving a "
+                "natural foaming water wake. Dappled natural forest daylight, subtle 35mm film grain, practical puppetry, "
+                "completely clear foreground with zero dark vertical obstruction."
+            ),
+            "negative_prompt": "modern CGI, 3D render, anime, painting, blurry VHS streaks, dark vertical bar crossing foreground, standing person in pond, frozen water, static plant",
+        },
+        "excerpt_b_shot2_jen_emerging": {
+            "frames": [5768, 5839],
+            "has_artifact_masks": False,
+            "reference_images": [
+                "master_s11_jen_front_downcast_closeup.png",
+                "master_s13_jen_profile_right_closeup.png",
+                "master_s20_jen_frontal_eyes_open.png",
+                "master_s10_pond_water_ripples_and_mossy_boulder.png",
+            ],
+            "prompt": (
+                "Authentic 1982 35mm practical Jim Henson puppet medium close-up from The Dark Crystal. "
+                "Gelfling puppet Jen emerging from cool rippling emerald valley pond water beside a dark mossy "
+                "foreground boulder on the right. Wet dark brown hair clinging to head and shoulders, expressive "
+                "pointed ears, authentic Gelfling facial sculpt and eyes, bare wet shoulders rising above splashing "
+                "water ripples, soft cool valley daylight, natural 35mm film grain."
+            ),
+            "negative_prompt": "green moss on skin, green face, splice tape line, modern CGI, smooth plastic AI skin, deformed eyes, blurry VHS smear",
+        },
+        "excerpt_c_shot3_furry_animal": {
+            "frames": [5925, 6045],
+            "has_artifact_masks": False,
+            "reference_images": [
+                "master_s09_animal_profile_left_antennae.png",
+                "master_s09_animal_head_turn_alert.png",
+                "master_s09_animal_closeup_fur_and_eye.png",
+                "master_s09_animal_crouched_ferns.png",
+            ],
+            "prompt": (
+                "Authentic 1982 35mm practical Jim Henson creature puppet medium close-up from The Dark Crystal. "
+                "Small furry woodland puppet with brindled golden-cream and russet-brown fur, dark glossy eyes, "
+                "dark muzzle, whiskers, and two thin curved leaf-tipped antennae rearing up, shaking its fur, and "
+                "opening its mouth among lush emerald Mystic Valley ferns. Dappled natural daylight, shallow depth of "
+                "field, authentic 1982 35mm film grain. Zero green foliage growing on fur."
+            ),
+            "negative_prompt": "Mystic urRu creature, green fur, fern leaves stuck on animal body, modern CGI, blurry VHS blocks, duplicated head, missing antennae",
+        },
+    }
+
+    # Stage verified Master reference PNGs (validate hashes directly against REQ-02 library!)
+    ref_stage = stage / "master_references"
+    ref_stage.mkdir(exist_ok=True)
+    needed_refs = sorted({r for cfg in excerpts_cfg.values() for r in cfg["reference_images"]})
+    for rname in needed_refs:
+        aid = Path(rname).stem
+        assert aid in assets_by_id, f"Unverified reference {aid}"
+        rec = assets_by_id[aid]
+        assert rec["artifact_contaminated"] is False
+        src_p = ROOT / rec["output_path"]
+        assert _sha256(src_p) == rec["sha256"]
+        # Downscale cleanly to <=1280px wide for compact RunPod transfer while keeping full 720p+ detail
+        im = cv2.imread(str(src_p))
+        if im.shape[1] > 1280:
+            nh = int(round(im.shape[0] * (1280.0 / im.shape[1])))
+            im = cv2.resize(im, (1280, nh), interpolation=cv2.INTER_AREA)
+        cv2.imwrite(str(ref_stage / rname), im)
+
+    # Stage workprint guides (1280x544) & Shot 1 disjoint foreground artifact masks (f=5723..5746)
+    cap = cv2.VideoCapture(str(WP_PATH))
+    PW, PH = 1280, 544
+    for ex_id, cfg in excerpts_cfg.items():
+        f0, f1 = cfg["frames"]
+        d_wp = stage / "excerpts" / ex_id / "workprint_frames"
+        d_wp.mkdir(parents=True, exist_ok=True)
+        d_am = stage / "excerpts" / ex_id / "artifact_masks"
+        if cfg["has_artifact_masks"]:
+            d_am.mkdir(parents=True, exist_ok=True)
+
+        for idx, f in enumerate(range(f0, f1 + 1)):
+            # Use clean splice-removed/stabilized guide if available (already removes f=5821..5823 splice!), else raw WP
+            gp = GUIDES_DIR / f"guide_f{f:04d}.png"
+            if gp.exists():
+                im = cv2.imread(str(gp))
+            else:
+                cap.set(cv2.CAP_PROP_POS_FRAMES, f)
+                ok, raw = cap.read()
+                assert ok
+                im = raw[40:680]
+            im_r = cv2.resize(im, (PW, PH), interpolation=cv2.INTER_AREA)
+            cv2.imwrite(str(d_wp / f"f_{idx:04d}.png"), im_r)
+
+            if cfg["has_artifact_masks"]:
+                mask = np.zeros((PH, PW), dtype=np.uint8)
+                if 5723 <= f <= 5746:
+                    acx = float(np.clip(art_slope * f + art_intercept, 0.01, 0.98))
+                    # Full-height vertical band covering ONLY the blurred moving foreground artifact (width ~23% with smooth feather margin)
+                    x0 = max(0, int(round((acx - 0.115) * PW)))
+                    x1 = min(PW, int(round((acx + 0.115) * PW)))
+                    mask[:, x0:x1] = 255
+                cv2.imwrite(str(d_am / f"m_{idx:04d}.png"), mask)
+    cap.release()
+
+    pilot_manifest = {
+        "issue": 19,
+        "created_at_utc": datetime.now(timezone.utc).isoformat(),
+        "working_resolution": [PW, PH],
+        "excerpts": excerpts_cfg,
+    }
+    (stage / "pilot_manifest.json").write_text(json.dumps(pilot_manifest, indent=2), encoding="utf-8")
+
+    # Pack work_bundle.tar (strictly clean, compact!)
+    bundle_tar = PILOT_BUNDLE_DIR / "work_bundle.tar"
+    with tarfile.open(bundle_tar, "w") as tf:
+        for p in sorted(stage.rglob("*")):
+            if p.is_file():
+                tf.add(p, arcname=str(p.relative_to(stage)).replace("\\", "/"))
+    bundle_mb = round(bundle_tar.stat().st_size / (1024**2), 2)
+
+    # Build ready-to-submit cloud-gpu-controller JobSpec (schema_version 1, zero persistent storage!)
+    job_spec = {
+        "schema_version": 1,
+        "name": "dark-crystal-issue19-vace-pilot-a40",
+        "project": "dark-crystal-scene02",
+        "image": PINNED_PYTORCH_IMAGE,
+        "command": [
+            "python3",
+            "../inputs/runpod_vace_pilot_worker.py",
+            "--bundle",
+            "../inputs/work_bundle.tar",
+            "--out-dir",
+            ".",
+            "--model-id",
+            "Wan-AI/Wan2.1-VACE-14B-diffusers",
+            "--comparator-model-id",
+            "Wan-AI/Wan2.1-VACE-1.3B-diffusers",
+            "--run-comparator",
+            "--width",
+            "1280",
+            "--height",
+            "544",
+            "--steps",
+            "36",
+        ],
+        "resources": {
+            "gpu_type": "NVIDIA A40",
+            "gpu_count": 1,
+            "container_disk_gb": 75,
+            "temp_volume_gb": 0,
+        },
+        "limits": {
+            "max_runtime_minutes": 45,
+            "max_total_usd": "1.25",
+            "max_hourly_rate_usd": "0.75",
+            "startup_timeout_minutes": 15,
+            "max_output_mb": 256,
+        },
+        "inputs": [
+            {
+                "path": "runpod_vace_pilot_worker.py",
+                "sha256": _sha256(WORKER_PATH),
+                "size_bytes": WORKER_PATH.stat().st_size,
+            },
+            {
+                "path": "work_bundle.tar",
+                "sha256": _sha256(bundle_tar),
+                "size_bytes": bundle_tar.stat().st_size,
+            },
+        ],
+        "outputs": [
+            {"path": "reconstructed_pilot.tar", "required": True},
+            {"path": "gpu_execution_report.json", "required": True},
+        ],
+        "checkpoints": None,
+        "model_cache": {"download_gb": "40.0", "persistent": False},
+        "storage": {"persistent": False},
+        "env": {"HF_HUB_ENABLE_HF_TRANSFER": "0"},
+    }
+    job_spec_path = PILOT_BUNDLE_DIR / "runpod_issue19_pilot_job.json"
+    job_spec_path.write_text(json.dumps(job_spec, indent=2), encoding="utf-8")
+
+    # Authoritative RunPod Pilot Plan JSON (REQ-07 & REQ-08)
+    plan = {
+        "schema_version": 1,
+        "issue": 19,
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "execution_target": "runpod_cloud_gpu",
+        "owner_pc_heavy_gpu_forbidden": True,
+        "uses_batface_authorization": False,
+        "requires_explicit_owner_spending_approval": True,
+        "current_controller_live_mode": False,
+        "previous_funeral_batch_authorization_status": "expired_2026_12_20",
+        "recommended_hardware": {
+            "gpu_type": "NVIDIA A40 (48 GB VRAM, Secure Cloud)",
+            "gpu_count": 1,
+            "verified_prior_rate_usd_per_hr": 0.59,
+            "max_hourly_rate_cap_usd": 0.75,
+            "container_disk_gb": 75,
+            "persistent_storage_gb": 0,
+            "optional_faster_alternative": "NVIDIA A100 80 GB SXM (~$1.59-$2.10/hr, ~2x faster wall-clock, requires raising hourly cap above $0.75/hr)",
+        },
+        "models_and_licenses": [
+            {"id": "Wan-AI/Wan2.1-VACE-14B-diffusers", "license": "Apache-2.0", "gated": False, "download_gb": 34.0},
+            {"id": "Wan-AI/Wan2.1-VACE-1.3B-diffusers", "license": "Apache-2.0", "gated": False, "download_gb": 5.5},
+            {"id": "depth-anything/Depth-Anything-V2-Small-hf", "license": "Apache-2.0", "gated": False, "download_gb": 0.1},
+        ],
+        "pilot_bundle": {
+            "bundle_tar_path": str(bundle_tar.relative_to(ROOT)).replace("\\", "/"),
+            "bundle_size_mb": bundle_mb,
+            "bundle_sha256": _sha256(bundle_tar),
+            "job_spec_path": str(job_spec_path.relative_to(ROOT)).replace("\\", "/"),
+            "worker_script_path": str(WORKER_PATH.relative_to(ROOT)).replace("\\", "/"),
+        },
+        "pilot_excerpts": {
+            k: {"workprint_frames": v["frames"], "frame_count": v["frames"][1] - v["frames"][0] + 1, "master_ref_count": len(v["reference_images"])}
+            for k, v in excerpts_cfg.items()
+        },
+        "time_and_cost_estimate": {
+            "provisioning_and_pip_minutes": 4,
+            "model_download_minutes": 8,
+            "depth_and_vace_14b_plus_1_3b_inference_minutes": 22,
+            "transfer_and_teardown_minutes": 3,
+            "expected_total_minutes": 37,
+            "max_runtime_limit_minutes": 45,
+        },
+        "cost_estimate": {
+            "estimated_pilot_usd": 0.37,
+            "worst_case_reservation_usd": 0.95,
+            "proposed_budget_cap_usd": 1.25,
+            "prepaid_balance_remaining_approx_usd": 14.07,
+            "auto_pay_disabled": True,
+            "watchdog_policy": "Requires fresh narrowly scoped supervised local watchdog exception (provider stopAt + terminateOnExit active; REQ-28 remains open).",
+        },
+    }
+    PLAN_JSON.write_text(json.dumps(plan, indent=2), encoding="utf-8")
+    print(f"Prepared RunPod Issue #19 Pilot Bundle ({bundle_mb} MB, 3 excerpts, {len(needed_refs)} Master refs) -> {bundle_tar}")
+    print(f"Saved JobSpec -> {job_spec_path}")
+    print(f"Saved Pilot Plan -> {PLAN_JSON}")
+
+
+if __name__ == "__main__":
+    main()

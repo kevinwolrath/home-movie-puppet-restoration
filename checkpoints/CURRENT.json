@@ -1,51 +1,51 @@
 {
-  "checkpoint_id": "scene02-mystic-valley-corrective-regional-523f-v2",
+  "checkpoint_id": "issue19-scene02-source-guided-reconstruction-pilot-prepared",
   "repository": "home-movie-puppet-restoration",
-  "code_baseline_commit": "91f7ecc",
+  "code_baseline_commit": "600ef22",
   "handover_commit": "pending-push",
   "working_tree_state_at_handover": "clean; project media and outputs remain ignored",
   "active_technique": "TECHNIQUE.md",
   "policy_contract": "docs/source-asset-reuse-policy-frozen-acceptance.json",
-  "corrective_acceptance_contract": "docs/scene02-corrective-frozen-acceptance.json",
-  "active_scene_manifest": "docs/infrastructure/scene02-mystic-valley-restoration-manifest.json",
+  "issue19_acceptance_contract": "docs/issue19-scene02-reconstruction-frozen-acceptance.json",
+  "active_scene_manifest": "docs/infrastructure/scene02-issue19-scene-graph.json",
   "workflow_files": [
-    "src/puppet_restore/regional_puppet_propagator.py",
-    "src/puppet_restore/temporal_film_wash.py",
-    "src/puppet_restore/source_defect_qc.py",
-    "src/puppet_restore/scene_restoration_manifest.py",
-    "scripts/audit_rejected_523f_forensics.py",
-    "scripts/build_scene02_puppet_reference_packs.py",
-    "scripts/build_scene02_independent_gt_masks.py",
-    "scripts/extract_scene02_isolated_puppet_layers_sam2.py",
-    "scripts/run_scene02_corrective_523f_production.py",
-    "docs/infrastructure/SCENE02_CORRECTIVE_FORENSIC_DIAGNOSIS.md"
+    "src/puppet_restore/runpod_vace_pilot_worker.py",
+    "src/puppet_restore/cloud_gpu_driver.py",
+    "scripts/quarantine_issue19_mislabelled_assets.py",
+    "scripts/build_issue19_scene_graph.py",
+    "scripts/build_issue19_master_asset_library.py",
+    "scripts/prepare_issue19_runpod_pilot.py",
+    "docs/infrastructure/scene02-issue19-scene-graph.json",
+    "docs/infrastructure/scene02-issue19-master-asset-library.json",
+    "docs/infrastructure/issue19-specialist-tool-matrix.json",
+    "docs/infrastructure/ISSUE19_SPECIALIST_TOOL_EVALUATION.md",
+    "docs/infrastructure/issue19-runpod-pilot-plan.json",
+    "tests/test_issue19_scene02_reconstruction_acceptance.py"
   ],
   "reference_inputs": [
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/reference_packs/jen_reference_pack.json",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/reference_packs/furry_antennaed_animal_reference_pack.json",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/reference_gt_masks/gt_masks_manifest.json",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/isolated_puppet_layers/isolated_puppet_layers_report.json",
+    "docs/infrastructure/scene02-issue19-scene-graph.json",
+    "docs/infrastructure/scene02-issue19-master-asset-library.json",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/quarantine_issue19_artifact_mislabelled_as_jen/QUARANTINE_MANIFEST.json",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_reconstruction/pilot_bundle/runpod_issue19_pilot_job.json",
     "projects/puppet-theatre/sources",
     "projects/puppet-theatre/references"
   ],
   "best_known_outputs": [
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/production_523f_corrected/scene02_mystic_valley_corrected_523f_3panel_orig_vs_rejected_vs_corrected.mp4",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/production_523f_corrected/scene02_mystic_valley_corrected_523f_standalone.mp4",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/production_523f_corrected/scene02_mystic_valley_corrected_523f_lossless_master.mkv",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/production_523f_corrected/scene02_mystic_valley_corrected_523f_before_vs_after_final_wash.mp4",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/production_523f_corrected/before_after_flagged_defects_sheet.png",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/production_523f_corrected/worst_frame_contamination_audit_corrected.png",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/production_523f_corrected/scene02_corrected_523f_report.json"
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_reconstruction/step1_scene_audit/scene_graph_shot1_layout_and_artifact.png",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_reconstruction/step1_scene_audit/stage1_artifact_removal_preview.png",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_reconstruction/step2_master_assets/issue19_master_asset_library_sheet.png",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_reconstruction/pilot_bundle/work_bundle.tar",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_reconstruction/pilot_bundle/runpod_issue19_pilot_job.json"
   ],
-  "approval_status": "provisional_pending_human_visual_review",
+  "approval_status": "issue19_pilot_prepared_awaiting_runpod_budget_authorization",
   "known_defects": [
-    "Frozen test_req01_3_to_6 uses coarse 10-vertex hand-drawn GT polygons that enclose genuine pond splash water at f=5730 and background/foreground emerald fern leaves at f=6030 (untouched kf_f6030.png itself scores 12.69% severe green inside gt_f6030); inside actual tight SAM 2.1 puppet masks, severe green is 0.00-0.02%. Frozen test intentionally left unmodified.",
-    "Cloud RunPod live mode remains OFF and REQ-28 remains open; zero paid cloud spend on Scene 02."
+    "Dark Crystal RunPod live_enabled is false and previous Funeral authorization expired 2026-12-20; explicit owner spending authorization required before provisioning the A40 pilot pod.",
+    "REQ-28 (off-host independent watchdog) remains open in cloud-gpu-controller."
   ],
   "result_categories": {
     "approved": "owner-approved only",
-    "provisional": "Corrective 523-frame Mystic Valley regional restoration (SAM 2.1 isolated puppet layers, hard donor isolation, native 1920x808 puppet propagation, Final Temporal Wash, pixel-identical Master tail) pending human visual review",
-    "rejected": "Earlier 523-frame soft-mask restoration (production_complete_523f/) preserved untouched as rejected baseline alongside earlier Zero-AI and Shot 1 collage diagnostics",
+    "provisional": "Issue #19 scene graph, Master asset library, quarantine, frozen acceptance tests, specialist tool evaluation, and RunPod Wan2.1-VACE pilot package ready for execution upon authorization",
+    "rejected": "Earlier hybrid restoration baselines (production_complete_523f/ and corrective_v2/production_523f_corrected/) preserved untouched for REQ-08 comparison; mislabelled Shot 1 artifact-as-Jen outputs quarantined",
     "experimental": "older direct/generated endpoint and research runs"
   }
 }

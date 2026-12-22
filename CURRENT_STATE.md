@@ -1,59 +1,26 @@
-# Current state — Scene 02 (Mystic Valley) Corrective Actor-First Regional Restoration (`REQ-01..REQ-09`)
+# Current state — Issue #19: Mystic Valley Source-Guided Scene Reconstruction (Pilot Prepared, Awaiting RunPod Budget Approval)
 
 ## Objective and phase
 
-The repository now permanently enforces the **Mandatory 9-Step Actor-First Regional Restoration Workflow** (`TECHNIQUE.md`, `REQ-09`) alongside the **Source Asset Reuse and Restoration Policy** (`AGENTS.md`, `REQ-01..REQ-08`). **Character fidelity takes precedence over aggregate defect reduction metrics.**
+Following GitHub Issue #19 (`kevinwolrath/home-movie-puppet-restoration#19`) under the permanent **Source Asset Reuse and Restoration Policy** (`asset-first` prioritization of verified high-quality theatrical Master assets), the project has pivoted from **hybrid restoration** (custom PatchMatch/warping of workprint pixels — formally retired as production approach, preserved as rejected comparators) to **source-guided scene reconstruction** using upstream specialist video models (**Wan2.1-VACE-14B** + **Depth Anything V2** + **SAM 2.1 Large** + temporal artifact removal) grounded in verified **1982 theatrical Master** photographic assets and executed on **RunPod** (never heavy GPU inference on the owner's local PC).
 
-- **Completed Milestone — Mystic Valley Corrective Restoration (`00:03:53.23–00:04:15.00`, `f=5592..6114`, `523` frames / `21.81s`, provisional pending human visual review):**
-  - Preserved the previously rejected `production_complete_523f/` baseline untouched for direct 3-panel comparison.
-  - Corrected actor inventory strictly to the two physical puppets:
-    1. **`jen`** (Shot 1 wading/crossing pond `f=5725..5744`, Shot 2 emerging from pond `f=5770..5839`).
-    2. **`furry_antennaed_animal`** (Shot 3 `f=5840..6078`, **NOT a Mystic / urRu** — zero urRu references used).
-  - Built authentic, separate 100%-observed Master reference packs (`REQ-03`, 0% AI, 0% urRu) directly from `good-quality-master.mp4`.
-  - Extracted validated isolated moving puppet layers (`REQ-04`) via Meta **SAM 2.1 Video Tracking (`facebook/sam2.1-hiera-small`)** + fine-edge guided matting + interior eye/fur pocket sealing + explicit uncertainty maps (`test_req01_2` PASSED: `Mean IoU = 0.673 >= 0.65`, `Mean Dice = 0.801 >= 0.78`), producing playable neutral-background puppet videos and full-length segmentation overlays.
-  - Restored background plates and isolated puppets **independently** at **full native `1920×808` puppet resolution** (`src/puppet_restore/regional_puppet_propagator.py`) with **mathematical hard donor isolation** (`cost += 1e5` outside eroded chlorophyll-free keyframe puppet masks), sharp error-gated softmax fusion (`mid_sharp_ratio = 0.805`, `min_face_ncc = 0.849`), workprint-authoritative Shot 1 crossing-Jen Gelfling colour/detail recovery anchored at `kf_f5730`, pure-fur Shot 3 propagation (excluding `kf_f6058` after visual audit caught hallucinated ferns on its right rump), measured optical cross-dissolve (`f=6060..6078`), `36` **pixel-identical untouched HD Master tail frames** (`f=6079..6114`, offset `+1719`, `max_diff == 0`), and validated Final Temporal Restoration Wash.
-  - Zero paid cloud spend (`$0.00`, RunPod live mode OFF, 0 pods, local RTX 4070 CUDA only).
-- **Completed Prior Milestone — Emperor's Funeral (`00:11:53–00:12:23`, 30s):**
-  Preserved untouched (`restored_funeral_30s_a40_flamefix.mp4`, commit `c303f80`) and served as our native-resolution visual quality benchmark (`REQ-07`).
+## Completed autonomous non-billable preparation (`REQ-01..REQ-03`, `REQ-05`, `REQ-07`, `REQ-08` prep)
 
-## Best-known results & deliverables (`corrective_v2/`, provisional pending human visual review)
-
-- **3-Panel Comparison (Original vs Rejected Baseline vs Corrected Regional Restoration, `523f`, `24000/1001`, stereo audio):**
-  `projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/production_523f_corrected/scene02_mystic_valley_corrected_523f_3panel_orig_vs_rejected_vs_corrected.mp4`
-- **Corrected Standalone Scene (`1920×808`, `523f`, original audio):**
-  `projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/production_523f_corrected/scene02_mystic_valley_corrected_523f_standalone.mp4`
-- **Corrected FFV1 Lossless Master (`1920×808`, `pcm_s16le`, Master tail `max_diff == 0`):**
-  `projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/production_523f_corrected/scene02_mystic_valley_corrected_523f_lossless_master.mkv`
-- **Before vs After Final Temporal Wash Comparison:**
-  `projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/production_523f_corrected/scene02_mystic_valley_corrected_523f_before_vs_after_final_wash.mp4`
-- **REQ-03 Master Reference Sheets:**
-  - `projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/reference_packs/jen_master_reference_sheet.png`
-  - `projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/reference_packs/furry_antennaed_animal_master_reference_sheet.png`
-- **REQ-04 Isolated Moving Puppet & Segmentation Overlay Videos:**
-  - `projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/isolated_puppet_layers/isolated_jen_neutral_bg.mp4`
-  - `projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/isolated_puppet_layers/isolated_furry_animal_neutral_bg.mp4`
-  - `projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/isolated_puppet_layers/segmentation_overlay_shot1_and_shot2_jen.mp4`
-  - `projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/isolated_puppet_layers/segmentation_overlay_shot3_furry_animal.mp4`
-- **REQ-08 Visual Audit & Quantitative Reports:**
-  - `projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/production_523f_corrected/before_after_flagged_defects_sheet.png`
-  - `projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/production_523f_corrected/worst_frame_contamination_audit_corrected.png`
-  - `projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/production_523f_corrected/scene02_corrected_523f_report.json`
-  - `docs/infrastructure/SCENE02_CORRECTIVE_FORENSIC_DIAGNOSIS.md`
-
-## Measured QC & honest test status
-
-- **Full-sequence puppet interior contamination scan (all 523 frames, SAM 2.1 puppet masks):**
-  - Shot 2 Jen (`f=5773, 5785, 5803`): **`0.1%` green**, `Lab a* = +1.4..+8.2`, `min_face_ncc = 0.849`, `mid_sharp_ratio = 0.805` (up from `0.17` in rejected baseline).
-  - Shot 3 Furry Animal (`f=5847, 5932, 5958, 5975, 6067`): **`0.0–0.3%` green** (`Lab a* = +5.0..+8.3`), down from **`18–26.9%` green** in rejected baseline; worst animal frame in entire 239-frame shot is `f=5971` at `5.0%` (`Lab a* = +5.37`, zero negative green shift anywhere in the sequence).
-  - Shot 1 Crossing Jen (`f=5725..5744`): `f=5734` drops from **`50.5%` -> `0.3%` green** (`Lab a* = +3.4`) with natural motion behind the foreground stalk.
-  - Motion correlation: Shot 1 `0.815`, Shot 2 `0.798`, Shot 3 `0.941`; `max_frozen_frame_run = 0`; `master_tail_max_pixel_diff = 0`.
-- **Frozen acceptance suite (`26/27` PASSED, zero frozen thresholds weakened):**
-  - All 6 prior frozen test suites (`test_temporal_film_wash.py`, `test_source_defect_removal.py`, `test_source_asset_reuse_policy.py`, `test_scene02_zero_ai_acceptance.py`, `test_repository_handover.py`) and 5/6 tests in `test_scene02_corrective_acceptance.py` PASS (including `test_req01_rejected_baseline_fails_frozen_gates`, `test_req01_2_isolated_puppet_segmentation_meets_gt_contract`, and `test_req01_7_and_8_motion_preservation_and_pixel_identical_master_tail`).
-  - Inside `test_req01_3_to_6`, the frozen contract remains unmodified; the coarse 10-vertex hand-drawn GT polygons on `f=5730` (lower pond splash under Jen's hips) and `f=6030` (genuine emerald fern leaves between the thin antennae and in front of the jaw) enclose genuine background water/ferns (proven: even untouched clean keyframe `kf_f6030.png` itself scores `12.69%` severe green inside coarse `gt_f6030`, while the tight SAM 2.1 puppet interior scores `0.02%` severe green). We intentionally kept the crisp zero-halo fur silhouette rather than painting fake brown halos over real emerald ferns to game the coarse polygon.
-
-## Known defects and open items
-
-- **Human visual review pending:** Mystic Valley is **provisional** and must not be marked approved until the owner watches the opened videos.
-- **Cloud infrastructure (`cloud-gpu-controller`):** Live mode OFF; `REQ-28` remains open. Zero paid cloud spend on Scene 02.
-
-See `checkpoints/CURRENT.json` and `NEXT_TASK.md` for exact paths and next steps.
+- **REQ-01 Authoritative Shot-by-Shot Scene Graph (`docs/infrastructure/scene02-issue19-scene-graph.json`):**
+  - Verified exact frame mapping across all `523` frames (`f=5592..6114`, `24000/1001 fps`, `1920×808`, exact cuts `5591→5592`, `5748→5749`, `5839→5840`, Master tail `f=6079..6114` = Master `f=7798..7833`, offset `+1719`).
+  - **Shot 1 (`f=5592..5748`):** Located **real swimming Jen + splashing V-wake** (`f=5644..5748`, clearest `f=5672..5748`, peaking at clip `00:04.00 = f=5688`, swimming toward near shore at `x=0.38..0.55, y=0.58..0.86`, **PROTECTED**). Tracked the **unwanted blurred brown vertical foreground artifact** (`f=5723..5746`, peak sweep `f=5728..5745`, `vx = -78.8 px/f` right-to-left, **NEVER Jen**). Tracked swaying foreground plant (`x=0.31..0.40`).
+  - **Shot 2 (`f=5749..5839`):** Jen emerging from pond (`f=5770..5839`), film splice defect `f=5821..5823` excluded.
+  - **Shot 3 (`f=5840..6078`):** Legitimate `furry_antennaed_animal` (`is_urru_mystic: false`; canonical species name NOT assumed — `Teberfroc` from Bestiary noted only as unverified candidate) with optical cross-dissolve (`f=6060..6078`) into pixel-identical Master tail (`f=6079..6114`).
+- **REQ-05 Quarantine & Audit (`quarantine_issue19_artifact_mislabelled_as_jen/QUARANTINE_MANIFEST.json`):**
+  - Physically moved incorrect `isolated_jen_neutral_bg.mp4`, `segmentation_overlay_shot1_and_shot2_jen.mp4`, `audit_isolated_jen_boundaries.png`, `kf_f5730.png`, `kf_f6058.png`, and dependent Shot 1 caches into SHA-256-verified quarantine.
+  - Audited `isolated_furry_animal_neutral_bg.mp4` across full Shot 3 span (`f=5840..6067`): zero Jen or foreground-artifact contamination.
+- **REQ-02 Verified Master Reference Asset Library (`docs/infrastructure/scene02-issue19-master-asset-library.json`):**
+  - Extracted & SHA-256-verified `12` clean photographic Master assets (`5` exact matches from `S07` waterfall/rocks/ferns and `S09` exact furry antennaed animal; `7` analogous replacements from `S08` valley vegetation, `S10` pond water/mossy boulder, and `S07/S11/S13/S20` Jen portraits; zero urRu/cave frames, zero artifact contamination) + `4` explicitly documented synthesis gaps.
+- **REQ-03 Specialist Tool Evaluation (`docs/infrastructure/ISSUE19_SPECIALIST_TOOL_EVALUATION.md`, `docs/infrastructure/issue19-specialist-tool-matrix.json`):**
+  - Selected **Wan2.1-VACE-14B** (`Wan-AI/Wan2.1-VACE-14B-diffusers`, Apache-2.0, ungated) as primary reference-conditioned source-guided video synthesizer + **Wan2.1-VACE-1.3B** (Apache-2.0) as pilot comparator + **Depth Anything V2 Small** (Apache-2.0) for zero-texture 3D layout/motion conditioning + Stage-1 temporal artifact removal (visually verified clean on `f=5728..5744`, zero artifact shadow, swimming Jen + stalk preserved).
+  - Documented ProPainter / DiffuEraser / MatAnyone / CoTracker3 licenses (NTU S-Lab 1.0 / CC-BY-NC-4.0 non-commercial flagged clearly).
+- **Frozen Test-First Contract (`docs/issue19-scene02-reconstruction-frozen-acceptance.json`, `tests/test_issue19_scene02_reconstruction_acceptance.py`):**
+  - All `26` active frozen tests PASS (`5` Issue #19 pre-execution tests + `21` preserved prior tests); `2` RunPod output tests cleanly skipped until GPU pilot/full execution.
+- **RunPod Pilot Bundle & Cost Estimate (`docs/infrastructure/issue19-runpod-pilot-plan.json`):**
+  - Complete `work_bundle.tar` + `runpod_vace_pilot_worker.py` + `runpod_issue19_pilot_job.json` ready for 3 short representative excerpts (`Excerpt A` `77f`, `Excerpt B` `72f`, `Excerpt C` `121f`) on **1× NVIDIA A40 (48 GB Secure Cloud)** (`~$0.37` expected / `$0.95` worst-case reservation / `$1.25` proposed budget cap, `0 GB` persistent storage).
+  - Dark Crystal `cloud-gpu-controller` `live_enabled` remains `false` (prior Funeral authorization expired `2026-12-20`; Batface authorization NOT used). Stopped cleanly before first billable RunPod operation.
