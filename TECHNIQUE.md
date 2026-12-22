@@ -4,7 +4,21 @@ Follows the permanent **Source Asset Reuse and Restoration Policy** in `AGENTS.m
 This is a modest, authentic film restoration workflow designed to integrate
 workprint footage naturally with the theatrical master — never a generative remake.
 
-## Mandatory 6-step execution workflow
+## Mandatory 9-step actor-first regional restoration workflow (REQ-09)
+
+For every scene containing puppet actors, execute the following permanent workflow in strict order alongside the 6-step source asset reuse hierarchy below. **Character fidelity takes precedence over aggregate defect reduction metrics** — never accept a frame with background colour/texture bleeding onto a puppet even if whole-frame defect scores improve.
+
+1. **Identify every puppet actor:** Audit every shot and frame range to catalogue every physical puppet actor (including brief wide-shot appearances such as Jen crossing the pond in Mystic Valley Shot 1). Never substitute or conflate distinct characters or species (e.g. Mystic Valley's furry antennaed animal is NOT a Mystic / urRu).
+2. **Establish authentic character-specific references:** Build separate observed reference packs per puppet directly from `good-quality-master.mp4`, documenting facial structure, body structure, intrinsic CIE Lab colour range, surface materials (skin, hair, fur, antennae), viewing angles, and provenance (0% AI, 0% unrelated species).
+3. **Separate actors from their environment:** Before attempting scene-wide restoration, extract each puppet actor as an isolated moving layer using manually initialized multi-frame prompts, Meta SAM 2.1 video tracking (`facebook/sam2.1-hiera-small`), fine-edge guided matting, and explicit uncertainty/occlusion maps (`scripts/extract_scene02_isolated_puppet_layers_sam2.py`).
+4. **Validate moving character masks:** Visually inspect playable neutral-background isolated puppet videos and full-length segmentation overlays, and verify quantitative IoU/Dice against independently hand-labelled ground-truth masks before proceeding. Masks must never swallow chunks of forest, ferns, water, or rocks, and must preserve thin hair, fur, antennae, and shadowed facial interiors.
+5. **Restore character and environmental regions independently:** Restore background plates with puppet regions erased (`bleed_masked_foreground_edges`) and restore each puppet actor at **full native 1920x808 effective resolution** inside its tracked tight ROI (`src/puppet_restore/regional_puppet_propagator.py`, Felix Kiner regional VFX methodology + Emperor's Funeral native-resolution benchmark).
+6. **Prevent cross-region contamination:** Enforce **mathematical hard donor isolation** (`cost += 1e5` outside eroded keyframe puppet donor masks) after erasing 100% of background pixels from puppet keyframes. Background pixels must never act as texture or colour donors for puppet interiors. Use error-gated sharp softmax multi-keyframe fusion (`exp(-err / temp)`) to prevent mid-span double-exposure facial blur, and apply character-specific edge-only Lab despill (`despill_puppet_edges`) without overriding genuine environmental lighting.
+7. **Composite the restored regions:** Composite isolated restored puppets non-destructively over independently restored background plates via validated fine-edge alpha mattes, preserving foreground occluders, measured optical cross-dissolves, and pixel-identical untouched HD Master frames (`max_diff == 0`).
+8. **Perform final temporal restoration:** Apply the validated reusable **Final Temporal Restoration Wash** (`src/puppet_restore/temporal_film_wash.py`, `apply_final_temporal_wash`) strictly within editorial shot boundaries, preserving dissolves, rapid articulation, and pixel-identical Master tails.
+9. **Audit the complete finished footage:** Scan **every frame** of the assembled footage (not only keyframes) for worst-frame character green/background contamination, mid-span facial sharpness collapse, temporal Lab stability, and performance fidelity; inspect actual rendered comparison videos and worst-frame contact sheets; never claim visual approval before human review.
+
+## Mandatory 6-step source asset reuse hierarchy
 
 Before processing any new scene, create and validate its **Scene Restoration
 Manifest** (`src/puppet_restore/scene_restoration_manifest.py`) covering shot
@@ -65,7 +79,14 @@ and per-region method selection.
 
 ## Active scripts and verified workflows
 
-- **Scene 02 (Mystic Valley `00:03:58–00:04:15`) — Active Asset-First Baseline:**
+- **Scene 02 (Mystic Valley `00:03:58–00:04:15`) — Corrective Actor-First Regional Restoration (`REQ-01..REQ-09`):**
+  - `src/puppet_restore/regional_puppet_propagator.py` (reusable full-native-res tight-ROI regional CUDA propagator with hard mathematical donor isolation `cost += 1e5`, sharp error-gated softmax fusion, edge-only Lab despill, non-destructive compositing)
+  - `scripts/build_scene02_puppet_reference_packs.py` (separate observed Jen & furry antennaed animal Master reference sheets, 0% urRu)
+  - `scripts/extract_scene02_isolated_puppet_layers_sam2.py` (Meta SAM 2.1 video tracking + fine-edge matting + playable neutral-bg & overlay videos)
+  - `scripts/run_scene02_corrective_523f_production.py` (complete 523-frame independent BG + isolated native-res puppet restoration + Final Temporal Wash + full-sequence contamination audit)
+  - `tests/test_scene02_corrective_acceptance.py` + `docs/scene02-corrective-frozen-acceptance.json` (frozen `REQ-01` acceptance gates)
+  - `docs/infrastructure/SCENE02_CORRECTIVE_FORENSIC_DIAGNOSIS.md` (forensic root-cause diagnosis & Emperor's Funeral comparison)
+- **Scene 02 (Mystic Valley `00:03:58–00:04:15`) — Preserved Earlier Asset-First Baseline:**
   - `scripts/run_scene02_zero_ai_master_restore.py` (local CUDA RAFT-Large
     splice cleanup, motion-compensated denoising, tracked semantic Master asset
     warping/compositing, exact untouched HD Master dissolve tail, `$0.00`, zero AI)

@@ -1,0 +1,60 @@
+{
+  "contract_id": "scene02-mystic-valley-corrective-req01-v1",
+  "frozen_at": "2026-12-21T23:55:00+11:00",
+  "immutable": true,
+  "actors": {
+    "jen": {
+      "canonical_id": "jen",
+      "presence_ranges": [
+        { "shot": "shot1", "start_frame": 5725, "end_frame": 5744, "action": "crossing pond right-to-left" },
+        { "shot": "shot2", "start_frame": 5770, "end_frame": 5839, "action": "emerging from pond and looking around" }
+      ],
+      "reference_pack": "projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/reference_packs/jen_reference_pack.json",
+      "master_intrinsic_lab_a_mean": 4.09,
+      "master_g_minus_r_mean": -11.39
+    },
+    "furry_antennaed_animal": {
+      "canonical_id": "furry_antennaed_animal",
+      "is_urru_mystic": false,
+      "presence_ranges": [
+        { "shot": "shot3", "start_frame": 5840, "end_frame": 6078, "action": "crouching, rearing, shaking, turning and looking in ferns" }
+      ],
+      "reference_pack": "projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/reference_packs/furry_antennaed_animal_reference_pack.json",
+      "master_intrinsic_lab_a_mean": 2.11,
+      "master_g_minus_r_mean": -10.41
+    }
+  },
+  "forbidden_character_terms_for_animal": ["urru", "mystic_puppet", "ursu", "skeksis"],
+  "independent_gt_masks_manifest": "projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/reference_gt_masks/gt_masks_manifest.json",
+  "thresholds": {
+    "segmentation_min_mean_iou": 0.65,
+    "segmentation_min_mean_dice": 0.78,
+    "segmentation_f5773_min_pixels": 18000,
+    "segmentation_shot1_jen_min_pixels": 25000,
+    "shot1_jen_max_green_pct": 12.0,
+    "shot1_jen_min_lab_a": -0.5,
+    "shot2_jen_max_green_pct": 8.0,
+    "shot2_jen_mean_green_pct": 3.5,
+    "shot2_jen_max_severe_green_pct": 2.0,
+    "shot2_jen_min_lab_a": 0.0,
+    "shot2_jen_max_g_minus_r": -2.0,
+    "shot3_animal_max_green_pct": 14.0,
+    "shot3_animal_mean_green_pct": 8.0,
+    "shot3_animal_max_severe_green_pct": 6.0,
+    "shot3_animal_min_lab_a": -0.5,
+    "shot3_animal_max_g_minus_r": -1.5,
+    "shot2_face_midspan_min_laplacian_var": 42.0,
+    "shot2_face_min_ncc_vs_guide": 0.80,
+    "shot2_face_min_midspan_to_kf_sharp_ratio": 0.42,
+    "max_interframe_puppet_lab_a_jump": 3.0,
+    "max_frozen_frame_run": 0,
+    "shot2_min_motion_corr": 0.78,
+    "shot3_min_motion_corr": 0.82,
+    "shot1_min_water_motion_mad": 3.5,
+    "sequence_total_frames": 523,
+    "master_tail_start_frame": 6079,
+    "master_tail_end_frame": 6114,
+    "master_tail_offset": 1719,
+    "master_tail_max_pixel_diff": 0
+  }
+}

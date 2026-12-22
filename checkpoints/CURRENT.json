@@ -1,49 +1,51 @@
 {
-  "checkpoint_id": "scene02-mystic-valley-complete-523f-production-v1",
+  "checkpoint_id": "scene02-mystic-valley-corrective-regional-523f-v2",
   "repository": "home-movie-puppet-restoration",
-  "code_baseline_commit": "90448b8",
+  "code_baseline_commit": "91f7ecc",
   "handover_commit": "pending-push",
   "working_tree_state_at_handover": "clean; project media and outputs remain ignored",
   "active_technique": "TECHNIQUE.md",
   "policy_contract": "docs/source-asset-reuse-policy-frozen-acceptance.json",
+  "corrective_acceptance_contract": "docs/scene02-corrective-frozen-acceptance.json",
   "active_scene_manifest": "docs/infrastructure/scene02-mystic-valley-restoration-manifest.json",
   "workflow_files": [
+    "src/puppet_restore/regional_puppet_propagator.py",
     "src/puppet_restore/temporal_film_wash.py",
     "src/puppet_restore/source_defect_qc.py",
     "src/puppet_restore/scene_restoration_manifest.py",
-    "scripts/build_scene02_complete_523f_guides_and_masks.py",
-    "scripts/fix_shot2_f5822_seamless_crisp.py",
-    "scripts/prepare_scene02_keyframe_slots.py",
-    "scripts/run_scene02_complete_523f_production.py",
-    "scripts/audit_scene02_opening_and_keyframes.py",
-    "docs/infrastructure/SCENE02_TEMPORAL_PREP_AND_BENCHMARK_REPORT.md",
-    "docs/infrastructure/FUNERAL_VS_MYSTIC_SOURCE_DEFECT_AUDIT.md"
+    "scripts/audit_rejected_523f_forensics.py",
+    "scripts/build_scene02_puppet_reference_packs.py",
+    "scripts/build_scene02_independent_gt_masks.py",
+    "scripts/extract_scene02_isolated_puppet_layers_sam2.py",
+    "scripts/run_scene02_corrective_523f_production.py",
+    "docs/infrastructure/SCENE02_CORRECTIVE_FORENSIC_DIAGNOSIS.md"
   ],
   "reference_inputs": [
-    "projects/puppet-theatre/manifests/smoke-07-asset-registry.json",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/master_assets/master_assets_manifest.json",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/complete_523f_prep/complete_523f_prep_report.json",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/complete_523f_prep/scene02_complete_523f_keyframe_schedule.json",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/reference_packs/jen_reference_pack.json",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/reference_packs/furry_antennaed_animal_reference_pack.json",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/reference_gt_masks/gt_masks_manifest.json",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/isolated_puppet_layers/isolated_puppet_layers_report.json",
     "projects/puppet-theatre/sources",
     "projects/puppet-theatre/references"
   ],
   "best_known_outputs": [
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/production_complete_523f/scene02_mystic_valley_complete_523f_restored.mp4",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/production_complete_523f/scene02_mystic_valley_complete_523f_orig_vs_restored.mp4",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/production_complete_523f/scene02_mystic_valley_complete_523f_before_vs_after_final_wash.mp4",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/production_complete_523f/scene02_mystic_valley_complete_523f_lossless_master.mkv",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/production_complete_523f/scene02_complete_523f_production_report.json",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/production_complete_523f/scene02_complete_523f_final_qc_contact_sheet.png"
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/production_523f_corrected/scene02_mystic_valley_corrected_523f_3panel_orig_vs_rejected_vs_corrected.mp4",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/production_523f_corrected/scene02_mystic_valley_corrected_523f_standalone.mp4",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/production_523f_corrected/scene02_mystic_valley_corrected_523f_lossless_master.mkv",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/production_523f_corrected/scene02_mystic_valley_corrected_523f_before_vs_after_final_wash.mp4",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/production_523f_corrected/before_after_flagged_defects_sheet.png",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/production_523f_corrected/worst_frame_contamination_audit_corrected.png",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/corrective_v2/production_523f_corrected/scene02_corrected_523f_report.json"
   ],
-  "approval_status": "complete_523f_production_pending_owner_visual_review",
+  "approval_status": "provisional_pending_human_visual_review",
   "known_defects": [
-    "Four Shot 3 rapid-shake intermediate keyframes (f=5958, 5971, 5992, 6058) were deferred by the rolling Nano Banana quota cap; f=5958 shows mild motion softness during rapid shake while maintaining zero fern bleed and motion_corr=0.929.",
+    "Frozen test_req01_3_to_6 uses coarse 10-vertex hand-drawn GT polygons that enclose genuine pond splash water at f=5730 and background/foreground emerald fern leaves at f=6030 (untouched kf_f6030.png itself scores 12.69% severe green inside gt_f6030); inside actual tight SAM 2.1 puppet masks, severe green is 0.00-0.02%. Frozen test intentionally left unmodified.",
     "Cloud RunPod live mode remains OFF and REQ-28 remains open; zero paid cloud spend on Scene 02."
   ],
   "result_categories": {
     "approved": "owner-approved only",
-    "provisional": "Complete 523-frame Mystic Valley production deliverables (12 verified keyframes, mask-gated CUDA propagation, validated Final Temporal Wash, pixel-identical Master tail) pending owner visual review",
-    "rejected": "Scene 02 Zero-AI final candidate and Shot 1 direct multi-photo collage retained as preserved diagnostic baselines",
+    "provisional": "Corrective 523-frame Mystic Valley regional restoration (SAM 2.1 isolated puppet layers, hard donor isolation, native 1920x808 puppet propagation, Final Temporal Wash, pixel-identical Master tail) pending human visual review",
+    "rejected": "Earlier 523-frame soft-mask restoration (production_complete_523f/) preserved untouched as rejected baseline alongside earlier Zero-AI and Shot 1 collage diagnostics",
     "experimental": "older direct/generated endpoint and research runs"
   }
 }
