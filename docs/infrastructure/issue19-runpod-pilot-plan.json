@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "issue": 19,
-  "generated_at_utc": "2026-12-22T12:47:25.459831+00:00",
+  "generated_at_utc": "2026-12-22T22:57:43.830267+00:00",
   "execution_target": "runpod_cloud_gpu",
   "owner_pc_heavy_gpu_forbidden": true,
   "uses_batface_authorization": false,
@@ -13,7 +13,7 @@
     "gpu_count": 1,
     "verified_prior_rate_usd_per_hr": 0.59,
     "max_hourly_rate_cap_usd": 0.75,
-    "container_disk_gb": 75,
+    "container_disk_gb": 50,
     "persistent_storage_gb": 0,
     "optional_faster_alternative": "NVIDIA A100 80 GB SXM (~$1.59-$2.10/hr, ~2x faster wall-clock, requires raising hourly cap above $0.75/hr)"
   },
@@ -39,8 +39,8 @@
   ],
   "pilot_bundle": {
     "bundle_tar_path": "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_reconstruction/pilot_bundle/work_bundle.tar",
-    "bundle_size_mb": 146.87,
-    "bundle_sha256": "39f284c90ee7b7345b680152a6916dcb73846b5a6c2336323a56423f45f6c51c",
+    "bundle_size_mb": 97.7,
+    "bundle_sha256": "0c6b4ff6c53f3e01f10dc1ca2667008f381d497642f454dee0c909175c3a88ac",
     "job_spec_path": "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_reconstruction/pilot_bundle/runpod_issue19_pilot_job.json",
     "worker_script_path": "src/puppet_restore/runpod_vace_pilot_worker.py"
   },

@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -35,9 +36,8 @@ import time
 from pathlib import Path
 from typing import Any
 
-import cv2
-import numpy as np
-from PIL import Image
+# NOTE: Non-stdlib packages (cv2, numpy, PIL, torch, diffusers, transformers) are imported
+# strictly AFTER `_ensure_dependencies()` installs them inside the ephemeral RunPod container!
 
 
 def _ensure_dependencies() -> None:
@@ -47,7 +47,10 @@ def _ensure_dependencies() -> None:
         "transformers>=4.49.0",
         "accelerate>=1.3.0",
         "sentencepiece",
+        "protobuf",
         "ftfy",
+        "hf_transfer",
+        "Pillow",
         "imageio[ffmpeg]",
         "opencv-python-headless",
         "huggingface_hub",
@@ -55,7 +58,7 @@ def _ensure_dependencies() -> None:
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", *pkgs], check=True)
 
 
-def _pad_4n_plus_1(frames: list[np.ndarray]) -> tuple[list[np.ndarray], int]:
+def _pad_4n_plus_1(frames: list[Any]) -> tuple[list[Any], int]:
     """Pad frame list to Wan2.1 4n+1 frame requirement (e.g. 77, 81) by repeating terminal frame."""
     orig_n = len(frames)
     if orig_n <= 1:
@@ -68,9 +71,9 @@ def _pad_4n_plus_1(frames: list[np.ndarray]) -> tuple[list[np.ndarray], int]:
 
 
 def _temporal_background_inpaint_artifact(
-    frames_bgr: list[np.ndarray],
-    art_masks_u8: list[np.ndarray],
-) -> list[np.ndarray]:
+    frames_bgr: list[Any],
+    art_masks_u8: list[Any],
+) -> list[Any]:
     """Initialize obscured foreground-artifact regions using clean pre/post temporal frames (REQ-05).
 
     Because Shot 1 is a locked-off tripod shot and the vertical foreground artifact sweeps rapidly
@@ -79,8 +82,11 @@ def _temporal_background_inpaint_artifact(
     5-8 frames earlier and later! This clean temporal infill feeds Wan2.1-VACE masked inpainting
     with zero artifact ghosting.
     """
+    import cv2
+    import numpy as np
+
     n = len(frames_bgr)
-    out: list[np.ndarray] = []
+    out: list[Any] = []
     # Pre-compute clean background median strictly from artifact-free frames (mask == 0)
     clean_idxs = [i for i in range(n) if int(art_masks_u8[i].max()) < 10]
     bg_med = np.median(np.stack([frames_bgr[i] for i in clean_idxs[::2]], axis=0), axis=0).astype(np.float32)
@@ -108,9 +114,12 @@ def _temporal_background_inpaint_artifact(
     return out
 
 
-def _extract_temporal_depth_control(frames_bgr: list[np.ndarray], device: str, target_wh: tuple[int, int]) -> list[Image.Image]:
+def _extract_temporal_depth_control(frames_bgr: list[Any], device: str, target_wh: tuple[int, int]) -> list[Any]:
     """Extract temporally smoothed monocular depth frames via Depth-Anything-V2-Small (Apache-2.0)."""
+    import cv2
+    import numpy as np
     import torch
+    from PIL import Image
     from transformers import AutoImageProcessor, AutoModelForDepthEstimation
 
     model_id = "depth-anything/Depth-Anything-V2-Small-hf"
@@ -148,25 +157,28 @@ def _extract_temporal_depth_control(frames_bgr: list[np.ndarray], device: str, t
 
 def _run_vace_chunked(
     pipe: Any,
-    control_video: list[Image.Image],
-    ref_images: list[Image.Image],
+    control_video: list[Any],
+    ref_images: list[Any],
     prompt: str,
     negative_prompt: str,
     *,
     width: int,
     height: int,
-    num_inference_steps: int = 36,
+    num_inference_steps: int = 28,
     guidance_scale: float = 5.0,
     conditioning_scale: float = 1.0,
     seed: int = 1982,
     chunk_frames: int = 81,
-    overlap_frames: int = 13,
-) -> list[np.ndarray]:
+    overlap_frames: int = 17,
+) -> list[Any]:
     """Run WanVACEPipeline across arbitrary clip lengths using overlapping 4n+1 chunks with smooth cross-fades."""
+    import cv2
+    import numpy as np
     import torch
+    from PIL import Image
 
     total = len(control_video)
-    out_bgr: list[np.ndarray | None] = [None] * total
+    out_bgr: list[Any] = [None] * total
 
     start = 0
     chunk_id = 0
@@ -176,10 +188,10 @@ def _run_vace_chunked(
         sub_np = [np.array(p) for p in sub_vid]
         padded_np, orig_len = _pad_4n_plus_1(sub_np)
         padded_vid = [Image.fromarray(a) for a in padded_np]
-        # VACE mask = all white (255) -> full appearance synthesis guided by control_video depth & Master ref_images!
-        white_masks = [Image.new("L", (width, height), 255) for _ in range(len(padded_vid))]
+        # VACE mask = all white (255 RGB) -> full appearance synthesis guided by control_video depth & Master ref_images!
+        white_masks = [Image.new("RGB", (width, height), (255, 255, 255)) for _ in range(len(padded_vid))]
 
-        gen = torch.Generator(device="cuda").manual_seed(seed + chunk_id * 17)
+        gen = torch.Generator(device="cpu").manual_seed(seed + chunk_id * 17)
         res = pipe(
             video=padded_vid,
             mask=white_masks,
@@ -193,6 +205,7 @@ def _run_vace_chunked(
             guidance_scale=guidance_scale,
             conditioning_scale=conditioning_scale,
             generator=gen,
+            output_type="np",
         ).frames[0]
 
         gen_bgr = []
@@ -221,12 +234,14 @@ def _run_vace_chunked(
 
 
 def _measure_excerpt_qc(
-    src_bgr: list[np.ndarray],
-    rec_bgr: list[np.ndarray],
+    src_bgr: list[Any],
+    rec_bgr: list[Any],
     *,
     is_shot1: bool = False,
 ) -> dict[str, Any]:
     """Compute quantitative REQ-04/05/06 metrics (motion correlation, frozen runs, flicker, artifact removal)."""
+    import cv2
+    import numpy as np
     H0, W0 = rec_bgr[0].shape[:2]
     src_g = [cv2.cvtColor(cv2.resize(im, (W0, H0)), cv2.COLOR_BGR2GRAY).astype(np.float32) for im in src_bgr]
     rec_g = [cv2.cvtColor(im, cv2.COLOR_BGR2GRAY).astype(np.float32) for im in rec_bgr]
@@ -296,9 +311,13 @@ def main() -> None:
     args = parser.parse_args()
 
     t0 = time.time()
+    print("[RunPod VACE Worker] Installing open-source Apache-2.0 inference dependencies...", flush=True)
     _ensure_dependencies()
 
+    import cv2
+    import numpy as np
     import torch
+    from PIL import Image
     from diffusers import AutoencoderKLWan, WanVACEPipeline
     from diffusers.schedulers.scheduling_unipc_multistep import UniPCMultistepScheduler
 
@@ -330,13 +349,13 @@ def main() -> None:
             d_inp = out_frames_root / ex_id / "stage1_artifact_removed_guide"
             d_inp.mkdir(parents=True, exist_ok=True)
             for idx, im in enumerate(clean_bgr):
-                cv2.imwrite(str(d_inp / f"f_{idx:04d}.png"), im)
+                cv2.imwrite(str(d_inp / f"f_{idx:04d}.jpg"), im, [int(cv2.IMWRITE_JPEG_QUALITY), 95])
 
         depth_pils = _extract_temporal_depth_control(clean_bgr, "cuda", (args.width, args.height))
         d_dep = out_frames_root / ex_id / "stage2_depth_control"
         d_dep.mkdir(parents=True, exist_ok=True)
         for idx, dp in enumerate(depth_pils):
-            dp.save(d_dep / f"f_{idx:04d}.png")
+            dp.save(d_dep / f"f_{idx:04d}.jpg", quality=92)
 
         refs = [Image.open(work / "master_references" / r).convert("RGB") for r in ex_cfg["reference_images"]]
         prepared_excerpts[ex_id] = {
@@ -349,18 +368,22 @@ def main() -> None:
 
     # Stage 3: Load Wan2.1-VACE (Apache-2.0) and synthesize coherent 1982 practical puppet reconstructions
     def _run_model(model_id: str, tag: str, w: int, h: int, steps: int) -> dict[str, Any]:
-        print(f"\n[VACE:{tag}] Loading {model_id} at {w}x{h}...", flush=True)
+        print(f"\n[VACE:{tag}] Loading {model_id} at {w}x{h} (steps={steps})...", flush=True)
         vae = AutoencoderKLWan.from_pretrained(model_id, subfolder="vae", torch_dtype=torch.float32)
         pipe = WanVACEPipeline.from_pretrained(model_id, vae=vae, torch_dtype=torch.bfloat16)
-        pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=5.0)
-        # Model CPU offload keeps 14B comfortably inside 48 GB A40 VRAM while keeping DiT on CUDA!
+        flow_shift = 5.0 if (w * h) >= 550_000 else 3.0
+        pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=flow_shift)
+        # Model CPU offload + VAE tiling keep 14B comfortably inside 48 GB A40 VRAM while keeping DiT on CUDA!
         pipe.enable_model_cpu_offload()
+        pipe.vae.enable_tiling()
 
         model_metrics: dict[str, Any] = {}
         for ex_id, data in prepared_excerpts.items():
             cfg = data["cfg"]
             depth_resized = [p.resize((w, h), Image.BICUBIC) for p in data["depth_pils"]]
             t_ex = time.time()
+            # Use 69-frame chunks with 17-frame overlap for >81f clips (e.g. Excerpt C 121f -> 2 crisp chunks!)
+            c_len = 81 if len(depth_resized) <= 81 else 69
             rec_bgr = _run_vace_chunked(
                 pipe,
                 depth_resized,
@@ -373,12 +396,20 @@ def main() -> None:
                 guidance_scale=5.0,
                 conditioning_scale=1.0,
                 seed=1982,
+                chunk_frames=c_len,
+                overlap_frames=17,
             )
             out_sub = out_frames_root / ex_id / tag
             out_sub.mkdir(parents=True, exist_ok=True)
+            # Save all reconstructed frames cleanly as high-quality JPEG q=96 (compact for RunPod transfer, ~35 MB total!)
+            # plus exact lossless PNGs on frozen visual review frames.
+            f_lo = int(cfg["frames"][0])
+            review_set = set(cfg.get("review_frames", []))
             for idx, im in enumerate(rec_bgr):
                 im_1920 = cv2.resize(im, (1920, 808), interpolation=cv2.INTER_LANCZOS4)
-                cv2.imwrite(str(out_sub / f"f_{idx:04d}.png"), im_1920)
+                cv2.imwrite(str(out_sub / f"f_{idx:04d}.jpg"), im_1920, [int(cv2.IMWRITE_JPEG_QUALITY), 96])
+                if (f_lo + idx) in review_set:
+                    cv2.imwrite(str(out_sub / f"review_f{f_lo + idx:04d}.png"), im_1920)
             qc = _measure_excerpt_qc(data["clean_bgr"], rec_bgr, is_shot1=(ex_id == "excerpt_a_shot1_swim_and_artifact"))
             qc["runtime_seconds"] = round(time.time() - t_ex, 1)
             model_metrics[ex_id] = qc
@@ -391,6 +422,11 @@ def main() -> None:
     primary_metrics = _run_model(args.model_id, "vace_14b_primary", args.width, args.height, args.steps)
     comparator_metrics = {}
     if args.run_comparator:
+        # Clear 14B HuggingFace cache before downloading 1.3B so total ephemeral container disk stays < 50 GB!
+        from huggingface_hub import constants as hf_constants
+        for cache_dir in {Path(hf_constants.HF_HUB_CACHE), Path.home() / ".cache/huggingface/hub"}:
+            if cache_dir.exists():
+                shutil.rmtree(cache_dir, ignore_errors=True)
         comparator_metrics = _run_model(args.comparator_model_id, "vace_1_3b_comparator", 832, 352, 28)
 
     peak_vram_gb = round(torch.cuda.max_memory_allocated() / (1024**3), 2)

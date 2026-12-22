@@ -67,6 +67,7 @@ def main() -> None:
     excerpts_cfg = {
         "excerpt_a_shot1_swim_and_artifact": {
             "frames": [5672, 5748],
+            "review_frames": [5688, 5716, 5728, 5736, 5744],
             "has_artifact_masks": True,
             "reference_images": [
                 "master_s07_waterfall_mossy_rocks_tail_exact.png",
@@ -86,6 +87,7 @@ def main() -> None:
         },
         "excerpt_b_shot2_jen_emerging": {
             "frames": [5768, 5839],
+            "review_frames": [5773, 5785, 5803, 5822, 5839],
             "has_artifact_masks": False,
             "reference_images": [
                 "master_s11_jen_front_downcast_closeup.png",
@@ -104,6 +106,7 @@ def main() -> None:
         },
         "excerpt_c_shot3_furry_animal": {
             "frames": [5925, 6045],
+            "review_frames": [5932, 5958, 5975, 5992, 6030],
             "has_artifact_masks": False,
             "reference_images": [
                 "master_s09_animal_profile_left_antennae.png",
@@ -140,9 +143,9 @@ def main() -> None:
             im = cv2.resize(im, (1280, nh), interpolation=cv2.INTER_AREA)
         cv2.imwrite(str(ref_stage / rname), im)
 
-    # Stage workprint guides (1280x544) & Shot 1 disjoint foreground artifact masks (f=5723..5746)
+    # Stage workprint guides (960x416 — exact 480p-widescreen Wan2.1 token budget!) & Shot 1 disjoint artifact masks
     cap = cv2.VideoCapture(str(WP_PATH))
-    PW, PH = 1280, 544
+    PW, PH = 960, 416
     for ex_id, cfg in excerpts_cfg.items():
         f0, f1 = cfg["frames"]
         d_wp = stage / "excerpts" / ex_id / "workprint_frames"
@@ -152,7 +155,6 @@ def main() -> None:
             d_am.mkdir(parents=True, exist_ok=True)
 
         for idx, f in enumerate(range(f0, f1 + 1)):
-            # Use clean splice-removed/stabilized guide if available (already removes f=5821..5823 splice!), else raw WP
             gp = GUIDES_DIR / f"guide_f{f:04d}.png"
             if gp.exists():
                 im = cv2.imread(str(gp))
@@ -195,7 +197,7 @@ def main() -> None:
     job_spec = {
         "schema_version": 1,
         "name": "dark-crystal-issue19-vace-pilot-a40",
-        "project": "dark-crystal-scene02",
+        "project": "examples",
         "image": PINNED_PYTORCH_IMAGE,
         "command": [
             "python3",
@@ -210,24 +212,24 @@ def main() -> None:
             "Wan-AI/Wan2.1-VACE-1.3B-diffusers",
             "--run-comparator",
             "--width",
-            "1280",
+            "960",
             "--height",
-            "544",
+            "416",
             "--steps",
-            "36",
+            "28",
         ],
         "resources": {
             "gpu_type": "NVIDIA A40",
             "gpu_count": 1,
-            "container_disk_gb": 75,
+            "container_disk_gb": 50,
             "temp_volume_gb": 0,
         },
         "limits": {
             "max_runtime_minutes": 45,
-            "max_total_usd": "1.25",
+            "max_total_usd": "1.00",
             "max_hourly_rate_usd": "0.75",
             "startup_timeout_minutes": 15,
-            "max_output_mb": 256,
+            "max_output_mb": 128,
         },
         "inputs": [
             {
@@ -248,7 +250,7 @@ def main() -> None:
         "checkpoints": None,
         "model_cache": {"download_gb": "40.0", "persistent": False},
         "storage": {"persistent": False},
-        "env": {"HF_HUB_ENABLE_HF_TRANSFER": "0"},
+        "env": {"HF_HUB_ENABLE_HF_TRANSFER": "1"},
     }
     job_spec_path = PILOT_BUNDLE_DIR / "runpod_issue19_pilot_job.json"
     job_spec_path.write_text(json.dumps(job_spec, indent=2), encoding="utf-8")
@@ -269,7 +271,7 @@ def main() -> None:
             "gpu_count": 1,
             "verified_prior_rate_usd_per_hr": 0.59,
             "max_hourly_rate_cap_usd": 0.75,
-            "container_disk_gb": 75,
+            "container_disk_gb": 50,
             "persistent_storage_gb": 0,
             "optional_faster_alternative": "NVIDIA A100 80 GB SXM (~$1.59-$2.10/hr, ~2x faster wall-clock, requires raising hourly cap above $0.75/hr)",
         },
