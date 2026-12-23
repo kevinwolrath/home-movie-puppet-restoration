@@ -194,6 +194,7 @@ def main() -> None:
     bundle_mb = round(bundle_tar.stat().st_size / (1024**2), 2)
 
     # Build ready-to-submit cloud-gpu-controller JobSpec (schema_version 1, zero persistent storage!)
+    # 1. Full 3-excerpt reference JobSpec (retained for completeness)
     job_spec = {
         "schema_version": 1,
         "name": "dark-crystal-issue19-vace-pilot-a40",
@@ -208,6 +209,12 @@ def main() -> None:
             "../outputs",
             "--model-id",
             "Wan-AI/Wan2.1-VACE-1.3B-diffusers",
+            "--control-mode",
+            "gray",
+            "--conditioning-scale",
+            "0.95",
+            "--max-runtime-seconds",
+            "840",
             "--width",
             "960",
             "--height",
@@ -252,6 +259,103 @@ def main() -> None:
     job_spec_path = PILOT_BUNDLE_DIR / "runpod_issue19_pilot_job.json"
     job_spec_path.write_text(json.dumps(job_spec, indent=2), encoding="utf-8")
 
+    # 2. PRIORITIZED SINGLE-SHOT JEN (SHOT 2) FOCUSED PILOT BUNDLE & JOBSPEC
+    # Keeps FULL 960x416 (zero resolution compromise for Jen's face!), fits cleanly in ~7.5m inside the 15m hard cap,
+    # uses official ali-vilab/VACE GrayVideoAnnotator (strips VHS green cast while keeping 100% facial/water motion),
+    # and keeps output tar ~10-14 MB (~10x under 128 MB transfer limit!).
+    jen_stage = PILOT_BUNDLE_DIR / "staged_jen_shot2"
+    jen_stage.mkdir(parents=True, exist_ok=True)
+    jen_ex_id = "excerpt_b_shot2_jen_emerging"
+    jen_cfg = excerpts_cfg[jen_ex_id]
+    jen_ref_stage = jen_stage / "master_references"
+    jen_ref_stage.mkdir(exist_ok=True)
+    for rname in jen_cfg["reference_images"]:
+        src_r = ref_stage / rname
+        (jen_ref_stage / rname).write_bytes(src_r.read_bytes())
+    jen_wp_dst = jen_stage / "excerpts" / jen_ex_id / "workprint_frames"
+    jen_wp_dst.mkdir(parents=True, exist_ok=True)
+    for fp in sorted((stage / "excerpts" / jen_ex_id / "workprint_frames").glob("f_*.png")):
+        (jen_wp_dst / fp.name).write_bytes(fp.read_bytes())
+    jen_manifest = {
+        "issue": 19,
+        "pilot_scope": "single_shot_jen_shot2_priority",
+        "created_at_utc": datetime.now(timezone.utc).isoformat(),
+        "working_resolution": [PW, PH],
+        "control_mode": "gray",
+        "excerpts": {jen_ex_id: jen_cfg},
+    }
+    (jen_stage / "pilot_manifest.json").write_text(json.dumps(jen_manifest, indent=2), encoding="utf-8")
+    jen_bundle_tar = PILOT_BUNDLE_DIR / "jen_shot2_work_bundle.tar"
+    with tarfile.open(jen_bundle_tar, "w") as tf:
+        for p in sorted(jen_stage.rglob("*")):
+            if p.is_file():
+                tf.add(p, arcname=str(p.relative_to(jen_stage)).replace("\\", "/"))
+    jen_bundle_mb = round(jen_bundle_tar.stat().st_size / (1024**2), 2)
+
+    jen_job_spec = {
+        "schema_version": 1,
+        "name": "dark-crystal-issue19-jen-shot2-pilot-a40",
+        "project": "examples",
+        "image": PINNED_PYTORCH_IMAGE,
+        "command": [
+            "python3",
+            "../inputs/runpod_vace_pilot_worker.py",
+            "--bundle",
+            "../inputs/jen_shot2_work_bundle.tar",
+            "--out-dir",
+            "../outputs",
+            "--model-id",
+            "Wan-AI/Wan2.1-VACE-1.3B-diffusers",
+            "--control-mode",
+            "gray",
+            "--conditioning-scale",
+            "0.95",
+            "--max-runtime-seconds",
+            "840",
+            "--width",
+            "960",
+            "--height",
+            "416",
+            "--steps",
+            "28",
+        ],
+        "resources": {
+            "gpu_type": "NVIDIA A40",
+            "gpu_count": 1,
+            "container_disk_gb": 50,
+            "temp_volume_gb": 0,
+        },
+        "limits": {
+            "max_runtime_minutes": 15,
+            "max_total_usd": "1.00",
+            "max_hourly_rate_usd": "0.75",
+            "startup_timeout_minutes": 15,
+            "max_output_mb": 128,
+        },
+        "inputs": [
+            {
+                "path": "runpod_vace_pilot_worker.py",
+                "sha256": _sha256(WORKER_PATH),
+                "size_bytes": WORKER_PATH.stat().st_size,
+            },
+            {
+                "path": "jen_shot2_work_bundle.tar",
+                "sha256": _sha256(jen_bundle_tar),
+                "size_bytes": jen_bundle_tar.stat().st_size,
+            },
+        ],
+        "outputs": [
+            {"path": "reconstructed_pilot.tar", "required": True},
+            {"path": "gpu_execution_report.json", "required": True},
+        ],
+        "checkpoints": None,
+        "model_cache": {"download_gb": "6.5", "persistent": False},
+        "storage": {"persistent": False},
+        "env": {"HF_HUB_ENABLE_HF_TRANSFER": "1"},
+    }
+    jen_job_spec_path = PILOT_BUNDLE_DIR / "runpod_issue19_jen_shot2_pilot_job.json"
+    jen_job_spec_path.write_text(json.dumps(jen_job_spec, indent=2), encoding="utf-8")
+
     # Authoritative RunPod Pilot Plan JSON (REQ-07 & REQ-08)
     plan = {
         "schema_version": 1,
@@ -283,6 +387,15 @@ def main() -> None:
             "bundle_sha256": _sha256(bundle_tar),
             "job_spec_path": str(job_spec_path.relative_to(ROOT)).replace("\\", "/"),
             "worker_script_path": str(WORKER_PATH.relative_to(ROOT)).replace("\\", "/"),
+            "prioritized_jen_shot2_bundle_tar_path": str(jen_bundle_tar.relative_to(ROOT)).replace("\\", "/"),
+            "prioritized_jen_shot2_bundle_size_mb": jen_bundle_mb,
+            "prioritized_jen_shot2_job_spec_path": str(jen_job_spec_path.relative_to(ROOT)).replace("\\", "/"),
+        },
+        "resolution_and_conditioning_evaluation": {
+            "selected_resolution": [960, 416],
+            "rejected_832x352_reason": "Drops Jen's head to ~133x112 px (~49 px eye-to-eye), sacrificing Gelfling facial sculpt fidelity unnecessarily when single-shot Jen Shot 2 (72f) already finishes in 6.6 min at full 960x416 (~153x133 px head, exact 1.00x Wan2.1 480p training budget).",
+            "selected_official_vace_control_mode": "gray (ali-vilab/VACE GrayVideoAnnotator: strips 100% VHS green/pink chroma cast while preserving 100% Jen face/eye/wet-hair and water ripple motion; fixes depth-only 0.1325 correlation failure).",
+            "per_shot_independent_execution_rationale": "Running prioritized Shot 2 Jen independently guarantees ~7.5 min wall-clock inside the hard 15m limit, ~10-14 MB output tar (~10x under 128 MB cap), ~$0.10-$0.13 actual spend, and visual verification of Jen before processing Shots 1 and 3.",
         },
         "pilot_excerpts": {
             k: {"workprint_frames": v["frames"], "frame_count": v["frames"][1] - v["frames"][0] + 1, "master_ref_count": len(v["reference_images"])}

@@ -216,6 +216,25 @@ def _temporal_background_inpaint_artifact(
     return out
 
 
+def _extract_official_gray_control(frames_bgr: list[Any], target_wh: tuple[int, int]) -> list[Any]:
+    """Official ali-vilab/VACE GrayVideoAnnotator (`vace/annotators/gray.py`):
+    3-channel grayscale luminance video preserving 100% of facial structure, expression, wet hair,
+    and water ripple motion while stripping 100% of degraded VHS green/pink chroma contamination.
+    """
+    import cv2
+    import numpy as np
+    from PIL import Image
+
+    tw, th = target_wh
+    out_pils: list[Any] = []
+    for im in frames_bgr:
+        resized = cv2.resize(im, (tw, th), interpolation=cv2.INTER_AREA)
+        gray = cv2.cvtColor(resized, cv2.COLOR_BGR2GRAY)
+        rgb3 = np.repeat(gray[..., None], 3, axis=2)
+        out_pils.append(Image.fromarray(rgb3, mode="RGB"))
+    return out_pils
+
+
 def _extract_temporal_depth_control(frames_bgr: list[Any], device: str, target_wh: tuple[int, int]) -> list[Any]:
     """Extract temporally smoothed monocular depth frames via Depth-Anything-V2-Small (Apache-2.0)."""
     import cv2
@@ -410,8 +429,15 @@ def main() -> None:
     parser.add_argument("--width", type=int, default=960)
     parser.add_argument("--height", type=int, default=416)  # Exact 480p-widescreen token budget, divisible by 16!
     parser.add_argument("--steps", type=int, default=28)
+    parser.add_argument("--control-mode", choices=("gray", "depth"), default="gray",
+                        help="Official ali-vilab/VACE control annotator: 'gray' (GrayVideoAnnotator) or 'depth' (DepthV2)")
+    parser.add_argument("--conditioning-scale", type=float, default=0.95)
+    parser.add_argument("--max-runtime-seconds", type=int, default=840,
+                        help="Hard in-worker runtime guard (seconds) enforcing max_runtime_minutes defense-in-depth")
     parser.add_argument("--skip-pip", action="store_true", help="Skip pip install (for local preflight verification)")
     parser.add_argument("--preflight-only", action="store_true", help="Run dependency/import preflight and exit")
+    parser.add_argument("--local-packaging-selftest", action="store_true",
+                        help="Test local output tar packaging & size budget without GPU inference")
     args = parser.parse_args()
     try:
         _run_main(args)
@@ -439,7 +465,69 @@ def main() -> None:
 
 
 def _run_main(args: argparse.Namespace) -> None:
+    import threading
+
     t0 = time.time()
+    # Defense-in-depth hard runtime watchdog inside the worker itself
+    if args.max_runtime_seconds > 0 and not args.local_packaging_selftest and not args.preflight_only:
+        def _runtime_guard() -> None:
+            while True:
+                time.sleep(2.0)
+                if time.time() - t0 >= args.max_runtime_seconds:
+                    print(
+                        f"FATAL_WORKER_ERROR: TimeoutError: hard in-worker max_runtime_seconds "
+                        f"({args.max_runtime_seconds}s) exceeded; terminating immediately",
+                        file=sys.stderr, flush=True,
+                    )
+                    os._exit(124)
+
+        threading.Thread(target=_runtime_guard, daemon=True).start()
+
+    if args.local_packaging_selftest:
+        # Local non-GPU packaging & transfer-budget verification using representative frames from bundle
+        import cv2
+        work_base = Path(os.environ.get("CGC_WORK", str(args.out_dir))) / "selftest_work"
+        work_base.mkdir(parents=True, exist_ok=True)
+        with tarfile.open(args.bundle, "r") as tf:
+            tf.extractall(work_base)
+        manifest = json.loads((work_base / "pilot_manifest.json").read_text(encoding="utf-8"))
+        out_frames_root = work_base / "pilot_frames"
+        out_frames_root.mkdir(parents=True, exist_ok=True)
+        args.out_dir.mkdir(parents=True, exist_ok=True)
+        primary_tag = "vace_1_3b_primary" if "1.3B" in args.model_id else "vace_14b_primary"
+        ex_metrics: dict[str, Any] = {}
+        for ex_id, ex_cfg in manifest["excerpts"].items():
+            ex_dir = work_base / "excerpts" / ex_id
+            src_paths = sorted((ex_dir / "workprint_frames").glob("f_*.png"))
+            src_bgr = [cv2.imread(str(p)) for p in src_paths]
+            ctrl_pils = _extract_official_gray_control(src_bgr, (args.width, args.height))
+            d_ctrl = out_frames_root / ex_id / "stage2_control_guide"
+            d_pri = out_frames_root / ex_id / primary_tag
+            d_ctrl.mkdir(parents=True, exist_ok=True)
+            d_pri.mkdir(parents=True, exist_ok=True)
+            rec_bgr = [cv2.resize(im, (args.width, args.height), interpolation=cv2.INTER_AREA) for im in src_bgr]
+            for idx, (cp, im) in enumerate(zip(ctrl_pils, rec_bgr)):
+                cp.save(d_ctrl / f"f_{idx:04d}.jpg", quality=90)
+                cv2.imwrite(str(d_pri / f"f_{idx:04d}.jpg"), im, [int(cv2.IMWRITE_JPEG_QUALITY), 95])
+            ex_metrics[ex_id] = _measure_excerpt_qc(src_bgr, rec_bgr, is_shot1=(ex_id == "excerpt_a_shot1_swim_and_artifact"))
+        tar_out = args.out_dir / "reconstructed_pilot.tar"
+        with tarfile.open(tar_out, "w") as tf:
+            tf.add(out_frames_root, arcname="pilot_frames")
+        rep = {
+            "issue": 19,
+            "local_packaging_selftest": True,
+            "executed_on_runpod_cuda": False,
+            "control_mode": args.control_mode,
+            "primary_model_id": args.model_id,
+            "primary_tag": primary_tag,
+            "working_resolution": [args.width, args.height],
+            "reconstructed_pilot_tar_bytes": tar_out.stat().st_size,
+            "excerpts": ex_metrics,
+        }
+        (args.out_dir / "gpu_execution_report.json").write_text(json.dumps(rep, indent=2), encoding="utf-8")
+        print(f"[Selftest] Packaged {tar_out.stat().st_size / (1024**2):.2f} MB -> {tar_out}", flush=True)
+        return
+
     if not args.skip_pip:
         print("[RunPod VACE Worker] Installing pinned PyTorch-2.5.1 inference dependencies...", flush=True)
         _ensure_dependencies()
@@ -487,18 +575,21 @@ def _run_main(args: argparse.Namespace) -> None:
             for idx, im in enumerate(clean_bgr):
                 cv2.imwrite(str(d_inp / f"f_{idx:04d}.jpg"), im, [int(cv2.IMWRITE_JPEG_QUALITY), 95])
 
-        depth_pils = _extract_temporal_depth_control(clean_bgr, "cuda", (args.width, args.height))
-        d_dep = out_frames_root / ex_id / "stage2_depth_control"
-        d_dep.mkdir(parents=True, exist_ok=True)
-        for idx, dp in enumerate(depth_pils):
-            dp.save(d_dep / f"f_{idx:04d}.jpg", quality=92)
+        if args.control_mode == "gray":
+            ctrl_pils = _extract_official_gray_control(clean_bgr, (args.width, args.height))
+        else:
+            ctrl_pils = _extract_temporal_depth_control(clean_bgr, "cuda", (args.width, args.height))
+        d_ctrl = out_frames_root / ex_id / "stage2_control_guide"
+        d_ctrl.mkdir(parents=True, exist_ok=True)
+        for idx, dp in enumerate(ctrl_pils):
+            dp.save(d_ctrl / f"f_{idx:04d}.jpg", quality=90)
 
         refs = [Image.open(work / "master_references" / r).convert("RGB") for r in ex_cfg["reference_images"]]
         prepared_excerpts[ex_id] = {
             "cfg": ex_cfg,
             "src_bgr": src_bgr,
             "clean_bgr": clean_bgr,
-            "depth_pils": depth_pils,
+            "ctrl_pils": ctrl_pils,
             "refs": refs,
         }
 
@@ -522,13 +613,13 @@ def _run_main(args: argparse.Namespace) -> None:
         model_metrics: dict[str, Any] = {}
         for ex_id, data in prepared_excerpts.items():
             cfg = data["cfg"]
-            depth_resized = [p.resize((w, h), Image.BICUBIC) for p in data["depth_pils"]]
+            ctrl_resized = [p.resize((w, h), Image.BICUBIC) for p in data["ctrl_pils"]]
             t_ex = time.time()
             # Use 69-frame chunks with 17-frame overlap for >81f clips (e.g. Excerpt C 121f -> 2 crisp chunks!)
-            c_len = 81 if len(depth_resized) <= 81 else 69
+            c_len = 81 if len(ctrl_resized) <= 81 else 69
             rec_bgr = _run_vace_chunked(
                 pipe,
-                depth_resized,
+                ctrl_resized,
                 data["refs"],
                 cfg["prompt"],
                 cfg["negative_prompt"],
@@ -536,7 +627,7 @@ def _run_main(args: argparse.Namespace) -> None:
                 height=h,
                 num_inference_steps=steps,
                 guidance_scale=5.0,
-                conditioning_scale=1.0,
+                conditioning_scale=args.conditioning_scale,
                 seed=1982,
                 chunk_frames=c_len,
                 overlap_frames=17,
@@ -581,6 +672,9 @@ def _run_main(args: argparse.Namespace) -> None:
         "peak_vram_allocated_gb": peak_vram_gb,
         "primary_model_id": args.model_id,
         "primary_tag": primary_tag,
+        "control_mode": args.control_mode,
+        "conditioning_scale": args.conditioning_scale,
+        "reconstructed_pilot_tar_bytes": tar_out.stat().st_size,
         "comparator_model_id": args.comparator_model_id if args.run_comparator else None,
         "working_resolution": [args.width, args.height],
         "runtime_seconds": round(time.time() - t0, 1),

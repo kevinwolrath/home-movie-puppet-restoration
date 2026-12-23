@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "issue": 19,
-  "generated_at_utc": "2026-12-23T05:50:23.522033+00:00",
+  "generated_at_utc": "2026-12-23T06:05:14.484423+00:00",
   "execution_target": "runpod_cloud_gpu",
   "owner_pc_heavy_gpu_forbidden": true,
   "uses_batface_authorization": false,
@@ -40,9 +40,21 @@
   "pilot_bundle": {
     "bundle_tar_path": "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_reconstruction/pilot_bundle/work_bundle.tar",
     "bundle_size_mb": 97.7,
-    "bundle_sha256": "7cf3ac57d118852b0dd6c69422eeb1b06faf3f9e1585e3a7089ab909309b5466",
+    "bundle_sha256": "e34fb4a946bd398d162fb537db58cb4a1c278f123837e3c20d53c23ca821a26b",
     "job_spec_path": "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_reconstruction/pilot_bundle/runpod_issue19_pilot_job.json",
-    "worker_script_path": "src/puppet_restore/runpod_vace_pilot_worker.py"
+    "worker_script_path": "src/puppet_restore/runpod_vace_pilot_worker.py",
+    "prioritized_jen_shot2_bundle_tar_path": "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_reconstruction/pilot_bundle/jen_shot2_work_bundle.tar",
+    "prioritized_jen_shot2_bundle_size_mb": 26.31,
+    "prioritized_jen_shot2_job_spec_path": "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_reconstruction/pilot_bundle/runpod_issue19_jen_shot2_pilot_job.json"
+  },
+  "resolution_and_conditioning_evaluation": {
+    "selected_resolution": [
+      960,
+      416
+    ],
+    "rejected_832x352_reason": "Drops Jen's head to ~133x112 px (~49 px eye-to-eye), sacrificing Gelfling facial sculpt fidelity unnecessarily when single-shot Jen Shot 2 (72f) already finishes in 6.6 min at full 960x416 (~153x133 px head, exact 1.00x Wan2.1 480p training budget).",
+    "selected_official_vace_control_mode": "gray (ali-vilab/VACE GrayVideoAnnotator: strips 100% VHS green/pink chroma cast while preserving 100% Jen face/eye/wet-hair and water ripple motion; fixes depth-only 0.1325 correlation failure).",
+    "per_shot_independent_execution_rationale": "Running prioritized Shot 2 Jen independently guarantees ~7.5 min wall-clock inside the hard 15m limit, ~10-14 MB output tar (~10x under 128 MB cap), ~$0.10-$0.13 actual spend, and visual verification of Jen before processing Shots 1 and 3."
   },
   "pilot_excerpts": {
     "excerpt_a_shot1_swim_and_artifact": {

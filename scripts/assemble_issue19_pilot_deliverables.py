@@ -73,7 +73,11 @@ def main() -> None:
     assert frames_root.exists(), f"Missing extracted pilot_frames dir: {frames_root}"
 
     primary_tag = gpu_rep.get("primary_tag", "vace_14b_primary")
-    primary_model_short = "WAN2.1-VACE 1.3B (A40)" if "1.3B" in str(gpu_rep.get("primary_model_id", "")) else "WAN2.1-VACE 14B (A40)"
+    ctrl_mode = str(gpu_rep.get("control_mode", "depth")).upper()
+    primary_model_short = (
+        f"WAN2.1-VACE 1.3B ({ctrl_mode})" if "1.3B" in str(gpu_rep.get("primary_model_id", ""))
+        else f"WAN2.1-VACE 14B ({ctrl_mode})"
+    )
 
     cap = cv2.VideoCapture(str(WP_PATH))
     cap_fun = cv2.VideoCapture(str(FUNERAL_BENCHMARK_MP4)) if FUNERAL_BENCHMARK_MP4.exists() else None
@@ -81,22 +85,29 @@ def main() -> None:
     excerpt_mp4s_4p: list[Path] = []
 
     for ex_id, ex_spec in contract["pilot_excerpts"].items():
+        ex_frames_dir = frames_root / ex_id
+        if not ex_frames_dir.exists():
+            # Allow focused single-shot pilot assembly (e.g. prioritized Shot 2 Jen pilot!)
+            continue
         f0, f1 = ex_spec["workprint_frames"]
         n_frames = f1 - f0 + 1
         review_fs = ex_spec["frozen_visual_review_frames"]
 
-        ex_frames_dir = frames_root / ex_id
         d_pri = ex_frames_dir / primary_tag
         if not d_pri.exists():
             d_pri = ex_frames_dir / "vace_14b_primary"
         d_13b = ex_frames_dir / "vace_1_3b_comparator"
-        d_dep = ex_frames_dir / "stage2_depth_control"
+        d_dep = ex_frames_dir / "stage2_control_guide"
+        if not d_dep.exists():
+            d_dep = ex_frames_dir / "stage2_depth_control"
         has_comp = d_13b.exists() and any(d_13b.glob("f_*"))
 
         d_4p = PILOT_OUT_DIR / f"tmp_4panel_{ex_id}"
         d_stand = PILOT_OUT_DIR / f"tmp_stand_{ex_id}"
+        d_crop = PILOT_OUT_DIR / f"tmp_closeup_{ex_id}"
         d_4p.mkdir(parents=True, exist_ok=True)
         d_stand.mkdir(parents=True, exist_ok=True)
+        d_crop.mkdir(parents=True, exist_ok=True)
 
         cap.set(cv2.CAP_PROP_POS_FRAMES, f0)
         # Start Funeral A40 quality benchmark at 00:11.0 (workprint restored section, frame 264) for visual bar comparison!
@@ -142,6 +153,20 @@ def main() -> None:
             grid = np.vstack([np.hstack([t_raw, t_hyb]), np.hstack([t_p3, t_pri])])
             cv2.imwrite(str(d_4p / f"f_{idx:04d}.jpg"), grid, [int(cv2.IMWRITE_JPEG_QUALITY), 95])
 
+            # 3-panel 2x close-up face/subject inspection video (specifically zooms on Jen in Shot 2!)
+            if ex_id == "excerpt_b_shot2_jen_emerging":
+                cx0, cy0, cx1, cy1 = int(0.08 * W), int(0.18 * H), int(0.62 * W), int(0.98 * H)
+            else:
+                cx0, cy0, cx1, cy1 = int(0.15 * W), int(0.10 * H), int(0.85 * W), int(0.95 * H)
+            cw, ch = 640, 640
+            c_raw = cv2.resize(raw_1920[cy0:cy1, cx0:cx1], (cw, ch), interpolation=cv2.INTER_CUBIC)
+            c_hyb = cv2.resize(hyb_1920[cy0:cy1, cx0:cx1], (cw, ch), interpolation=cv2.INTER_CUBIC)
+            c_pri = cv2.resize(vpri[cy0:cy1, cx0:cx1], (cw, ch), interpolation=cv2.INTER_CUBIC)
+            cv2.putText(c_raw, f"RAW CLOSEUP f={abs_f}", (10, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.62, (0, 255, 255), 2, cv2.LINE_AA)
+            cv2.putText(c_hyb, f"REJECTED HYBRID", (10, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.62, (90, 120, 255), 2, cv2.LINE_AA)
+            cv2.putText(c_pri, f"{primary_model_short}", (10, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.56, (80, 255, 130), 2, cv2.LINE_AA)
+            cv2.imwrite(str(d_crop / f"f_{idx:04d}.jpg"), np.hstack([c_raw, c_hyb, c_pri]), [int(cv2.IMWRITE_JPEG_QUALITY), 95])
+
             if abs_f in review_fs:
                 sw, sh = 384, 162
                 r_tiles = [
@@ -162,14 +187,17 @@ def main() -> None:
 
         mp4_4p = PILOT_OUT_DIR / f"issue19_pilot_{ex_id}_4panel_comparison.mp4"
         mp4_stand = PILOT_OUT_DIR / f"issue19_pilot_{ex_id}_vace_standalone.mp4"
+        mp4_crop = PILOT_OUT_DIR / f"issue19_pilot_{ex_id}_closeup_3panel.mp4"
         sheet_p = PILOT_OUT_DIR / f"issue19_pilot_{ex_id}_frozen_review_sheet.png"
 
         _encode_mp4(d_4p, wav_p, mp4_4p, ext="jpg", crf=15)
         _encode_mp4(d_stand, wav_p, mp4_stand, ext="jpg", crf=14)
+        _encode_mp4(d_crop, wav_p, mp4_crop, ext="jpg", crf=14)
         cv2.imwrite(str(sheet_p), np.vstack(review_rows))
 
         deliverables[f"{ex_id}_4panel_mp4"] = str(mp4_4p.resolve())
         deliverables[f"{ex_id}_standalone_mp4"] = str(mp4_stand.resolve())
+        deliverables[f"{ex_id}_closeup_3panel_mp4"] = str(mp4_crop.resolve())
         deliverables[f"{ex_id}_review_sheet_png"] = str(sheet_p.resolve())
         excerpt_mp4s_4p.append(mp4_4p)
 
