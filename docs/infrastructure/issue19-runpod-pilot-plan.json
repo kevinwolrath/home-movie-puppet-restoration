@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "issue": 19,
-  "generated_at_utc": "2026-12-23T01:07:29.396535+00:00",
+  "generated_at_utc": "2026-12-23T04:43:52.778785+00:00",
   "execution_target": "runpod_cloud_gpu",
   "owner_pc_heavy_gpu_forbidden": true,
   "uses_batface_authorization": false,
@@ -40,7 +40,7 @@
   "pilot_bundle": {
     "bundle_tar_path": "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_reconstruction/pilot_bundle/work_bundle.tar",
     "bundle_size_mb": 97.7,
-    "bundle_sha256": "9a82a445f5d9e01b1fb567a313a54bfcda032ac95eae700e493648919ee05009",
+    "bundle_sha256": "fb92aa435ecc7940bd35719e78531bfae019e56b51e29e8ad7ea8da8dcd5e66e",
     "job_spec_path": "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_reconstruction/pilot_bundle/runpod_issue19_pilot_job.json",
     "worker_script_path": "src/puppet_restore/runpod_vace_pilot_worker.py"
   },
@@ -71,19 +71,19 @@
     }
   },
   "time_and_cost_estimate": {
-    "provisioning_and_pip_minutes": 4,
-    "model_download_minutes": 8,
-    "depth_and_vace_14b_plus_1_3b_inference_minutes": 22,
-    "transfer_and_teardown_minutes": 3,
-    "expected_total_minutes": 37,
-    "max_runtime_limit_minutes": 45
+    "provisioning_and_pip_minutes": 3,
+    "model_download_minutes": 1,
+    "depth_and_vace_1_3b_gpu_resident_minutes": 6,
+    "transfer_and_teardown_minutes": 2,
+    "expected_total_minutes": 12,
+    "max_runtime_limit_minutes": 15
   },
   "cost_estimate": {
-    "estimated_pilot_usd": 0.37,
-    "worst_case_reservation_usd": 0.95,
+    "estimated_pilot_usd": 0.14,
+    "worst_case_reservation_usd": 0.55,
     "proposed_budget_cap_usd": 1.25,
-    "prepaid_balance_remaining_approx_usd": 14.07,
+    "prepaid_balance_remaining_approx_usd": 11.99,
     "auto_pay_disabled": true,
-    "watchdog_policy": "Requires fresh narrowly scoped supervised local watchdog exception (provider stopAt + terminateOnExit active; REQ-28 remains open)."
+    "watchdog_policy": "Single-job 60-minute supervised local watchdog exception (provider stopAt + terminateOnExit active; REQ-28 remains open)."
   }
 }

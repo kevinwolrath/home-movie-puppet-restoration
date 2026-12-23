@@ -42,13 +42,22 @@ from typing import Any
 
 
 def _ensure_dependencies() -> None:
-    """Install exact pinned PyTorch-2.5.1 / NumPy-1.x compatible Apache-2.0 inference packages.
+    """Install exact pinned PyTorch-2.5.1 / NumPy-1.26.4 compatible Apache-2.0 inference packages.
 
-    Unpinned `diffusers` / `transformers` / `accelerate` / `opencv-python-headless` resolve to
-    2026 major releases (`diffusers>=0.43`, `transformers>=5.x`, `numpy>=2.x`) that require
-    `torch>=2.6` and break the `pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime` container ABI.
-    Every pin below has a verified `manylinux_x86_64` cp311 or `py3-none-any` wheel.
+    Constrains `torch` to the container's preinstalled CUDA build so pip can never replace it,
+    and pins exact 2025/2026 releases verified to have Linux x86_64 cp311 binary wheels.
     """
+    import tempfile
+
+    # Lock preinstalled CUDA PyTorch version so pip never upgrades/overwrites it!
+    constraints_lines = ["numpy==1.26.4"]
+    try:
+        import torch  # preinstalled in pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime
+        base_ver = torch.__version__.split("+")[0]
+        constraints_lines.append(f"torch=={base_ver}")
+    except Exception:
+        pass
+
     pkgs = [
         "numpy==1.26.4",
         "huggingface-hub==0.34.4",
@@ -62,9 +71,87 @@ def _ensure_dependencies() -> None:
         "ftfy==6.3.1",
         "hf-transfer==0.1.9",
         "opencv-python-headless==4.11.0.86",
-        "Pillow",
+        "Pillow==11.1.0",
     ]
-    subprocess.run([sys.executable, "-m", "pip", "install", "--no-cache-dir", "-q", *pkgs], check=True)
+    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as cf:
+        cf.write("\n".join(constraints_lines) + "\n")
+        cpath = cf.name
+    try:
+        subprocess.run(
+            [sys.executable, "-m", "pip", "install", "--no-cache-dir", "-c", cpath, "-q", *pkgs],
+            check=True,
+        )
+    finally:
+        try:
+            os.unlink(cpath)
+        except OSError:
+            pass
+
+
+def _run_preflight_checks(require_cuda: bool = True) -> dict[str, Any]:
+    """Verify every required import, package ABI, and CUDA execution BEFORE downloading model weights."""
+    import accelerate
+    import cv2
+    import diffusers
+    import ftfy
+    import google.protobuf
+    import hf_transfer
+    import huggingface_hub
+    import numpy as np
+    import safetensors
+    import sentencepiece
+    import tokenizers
+    import torch
+    import transformers
+    from PIL import Image
+    from diffusers import AutoencoderKLWan, WanVACEPipeline
+    from diffusers.schedulers.scheduling_unipc_multistep import UniPCMultistepScheduler
+    from transformers import AutoImageProcessor, AutoModelForDepthEstimation
+
+    # Verify required classes and methods exist before downloading GBs of weights
+    assert hasattr(AutoencoderKLWan, "enable_tiling"), "AutoencoderKLWan missing enable_tiling"
+    assert hasattr(WanVACEPipeline, "preprocess_conditions"), "WanVACEPipeline missing preprocess_conditions"
+    assert AutoImageProcessor is not None and AutoModelForDepthEstimation is not None
+    assert UniPCMultistepScheduler is not None
+    assert all(m is not None for m in (accelerate, ftfy, google.protobuf, hf_transfer, huggingface_hub, safetensors, sentencepiece, tokenizers))
+
+    # Verify OpenCV <-> NumPy <-> PIL ABI round-trip
+    arr = np.zeros((32, 32, 3), dtype=np.uint8)
+    arr_blur = cv2.GaussianBlur(arr, (3, 3), 0)
+    pil_rt = Image.fromarray(cv2.cvtColor(arr_blur, cv2.COLOR_BGR2RGB))
+    assert pil_rt.size == (32, 32)
+
+    gpu_name = "cpu"
+    vram_total_gb = 0.0
+    if require_cuda:
+        assert torch.cuda.is_available(), "CUDA GPU required on RunPod but torch.cuda.is_available() is False"
+        gpu_name = torch.cuda.get_device_name(0)
+        vram_total_gb = round(torch.cuda.get_device_properties(0).total_memory / (1024**3), 2)
+        # Tiny BF16 CUDA matmul sanity check
+        a = torch.randn((64, 64), device="cuda", dtype=torch.bfloat16)
+        b = torch.matmul(a, a.T)
+        torch.cuda.synchronize()
+        assert torch.isfinite(b).all().item(), "CUDA BF16 matmul produced non-finite values"
+        del a, b
+        torch.cuda.empty_cache()
+
+    info = {
+        "preflight_passed": True,
+        "gpu_name": gpu_name,
+        "vram_total_gb": vram_total_gb,
+        "versions": {
+            "python": sys.version.split()[0],
+            "torch": torch.__version__,
+            "numpy": np.__version__,
+            "diffusers": diffusers.__version__,
+            "transformers": transformers.__version__,
+            "accelerate": accelerate.__version__,
+            "huggingface_hub": huggingface_hub.__version__,
+            "cv2": cv2.__version__,
+        },
+    }
+    print(f"[RunPod VACE Worker] PREFLIGHT PASSED BEFORE MODEL DOWNLOAD: {json.dumps(info)}", flush=True)
+    return info
 
 
 def _pad_4n_plus_1(frames: list[Any]) -> tuple[list[Any], int]:
@@ -314,9 +401,11 @@ def main() -> None:
     parser.add_argument("--model-id", type=str, default="Wan-AI/Wan2.1-VACE-14B-diffusers")
     parser.add_argument("--comparator-model-id", type=str, default="Wan-AI/Wan2.1-VACE-1.3B-diffusers")
     parser.add_argument("--run-comparator", action="store_true")
-    parser.add_argument("--width", type=int, default=1280)
-    parser.add_argument("--height", type=int, default=544)  # 2.35:1 exact match to 1920x808, divisible by 16!
-    parser.add_argument("--steps", type=int, default=36)
+    parser.add_argument("--width", type=int, default=960)
+    parser.add_argument("--height", type=int, default=416)  # Exact 480p-widescreen token budget, divisible by 16!
+    parser.add_argument("--steps", type=int, default=28)
+    parser.add_argument("--skip-pip", action="store_true", help="Skip pip install (for local preflight verification)")
+    parser.add_argument("--preflight-only", action="store_true", help="Run dependency/import preflight and exit")
     args = parser.parse_args()
     try:
         _run_main(args)
@@ -345,27 +434,24 @@ def main() -> None:
 
 def _run_main(args: argparse.Namespace) -> None:
     t0 = time.time()
-    print("[RunPod VACE Worker] Installing pinned PyTorch-2.5.1 inference dependencies...", flush=True)
-    _ensure_dependencies()
+    if not args.skip_pip:
+        print("[RunPod VACE Worker] Installing pinned PyTorch-2.5.1 inference dependencies...", flush=True)
+        _ensure_dependencies()
+
+    preflight = _run_preflight_checks(require_cuda=not args.preflight_only)
+    if args.preflight_only:
+        print("[RunPod VACE Worker] --preflight-only requested; exiting cleanly.", flush=True)
+        return
 
     import cv2
-    import diffusers
     import numpy as np
     import torch
-    import transformers
     from PIL import Image
     from diffusers import AutoencoderKLWan, WanVACEPipeline
     from diffusers.schedulers.scheduling_unipc_multistep import UniPCMultistepScheduler
 
-    print(
-        f"[RunPod VACE Worker] Versions: torch={torch.__version__} numpy={np.__version__} "
-        f"diffusers={diffusers.__version__} transformers={transformers.__version__} cv2={cv2.__version__}",
-        flush=True,
-    )
-
-    assert torch.cuda.is_available(), "CUDA GPU required on RunPod"
-    gpu_name = torch.cuda.get_device_name(0)
-    vram_total_gb = round(torch.cuda.get_device_properties(0).total_memory / (1024**3), 2)
+    gpu_name = preflight["gpu_name"]
+    vram_total_gb = preflight["vram_total_gb"]
     print(f"[RunPod VACE Worker] GPU={gpu_name} ({vram_total_gb} GB VRAM), model={args.model_id}", flush=True)
 
     work = args.out_dir / "work"
@@ -415,8 +501,14 @@ def _run_main(args: argparse.Namespace) -> None:
         pipe = WanVACEPipeline.from_pretrained(model_id, vae=vae, torch_dtype=torch.bfloat16)
         flow_shift = 5.0 if (w * h) >= 550_000 else 3.0
         pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=flow_shift)
-        # Model CPU offload + VAE tiling keep 14B comfortably inside 48 GB A40 VRAM while keeping DiT on CUDA!
-        pipe.enable_model_cpu_offload()
+        # Keep 1.3B 100% GPU-resident on 48 GB A40 (~25 GB VRAM, 2-3x faster than CPU offload!);
+        # use model CPU offload only for 14B models that exceed 48 GB resident VRAM.
+        if "1.3B" in model_id and vram_total_gb >= 36.0:
+            pipe.to("cuda")
+            print(f"[VACE:{tag}] Running 100% GPU-resident on {gpu_name} ({vram_total_gb} GB VRAM)", flush=True)
+        else:
+            pipe.enable_model_cpu_offload()
+            print(f"[VACE:{tag}] Running with model CPU offload on {gpu_name}", flush=True)
         pipe.vae.enable_tiling()
 
         model_metrics: dict[str, Any] = {}
@@ -461,10 +553,11 @@ def _run_main(args: argparse.Namespace) -> None:
         torch.cuda.empty_cache()
         return model_metrics
 
-    primary_metrics = _run_model(args.model_id, "vace_14b_primary", args.width, args.height, args.steps)
+    primary_tag = "vace_1_3b_primary" if "1.3B" in args.model_id else "vace_14b_primary"
+    primary_metrics = _run_model(args.model_id, primary_tag, args.width, args.height, args.steps)
     comparator_metrics = {}
     if args.run_comparator:
-        # Clear 14B HuggingFace cache before downloading 1.3B so total ephemeral container disk stays < 50 GB!
+        # Clear primary HuggingFace cache before downloading comparator so total ephemeral container disk stays < 50 GB!
         from huggingface_hub import constants as hf_constants
         for cache_dir in {Path(hf_constants.HF_HUB_CACHE), Path.home() / ".cache/huggingface/hub"}:
             if cache_dir.exists():
@@ -479,10 +572,12 @@ def _run_main(args: argparse.Namespace) -> None:
     report = {
         "issue": 19,
         "executed_on_runpod_cuda": True,
+        "preflight": preflight,
         "gpu_name": gpu_name,
         "vram_total_gb": vram_total_gb,
         "peak_vram_allocated_gb": peak_vram_gb,
         "primary_model_id": args.model_id,
+        "primary_tag": primary_tag,
         "comparator_model_id": args.comparator_model_id if args.run_comparator else None,
         "working_resolution": [args.width, args.height],
         "runtime_seconds": round(time.time() - t0, 1),
