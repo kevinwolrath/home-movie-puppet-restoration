@@ -54,3 +54,13 @@ Inspect actual outputs, full-rate consecutive source/candidate crops and full-sh
 Freeze evaluator, calibration data, thresholds and arbiter before candidate evaluation; record hashes and reject changes. Calibrate with authentic/degraded pairs and synthetic defects, separate held-out shots. Missing evidence is inconclusive, not pass. Production agents may not modify frozen QC. Independent blind reviewer context must inspect actual artifacts; no invented signoff. If unavailable record limitation.
 
 Iterate autonomously: target defect, hypothesis, change, prediction, outcome. Two non-improving changes per axis then escalate method. Use bounded run budgets and localised regeneration followed by full-shot QC. Preserve meaningful baselines; reject regressions; label restoration-only fallback. Continue unaffected work if a method is unavailable. Do not stop after every experiment. Interrupt only for genuine blockers, exhausted budget, additional costs/uploads, irreversible decisions or final creative review. No claim of master-quality success without evidence and owner creative approval.
+
+## Persistent Reporting Protocol
+
+Applies permanently to all agents and all numbered issues. GitHub is the authoritative record; keep chat responses concise and reference the relevant issue.
+
+- Post implementation results directly to the relevant GitHub issue as comments.
+- Include findings, decisions, failures, test results, commit references, and links/paths to visual deliverables.
+- Record clarification responses and technical investigations in the relevant issue.
+- Update ticket status as work progresses.
+- Keep tickets open until explicitly approved by the owner.
