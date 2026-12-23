@@ -1,51 +1,50 @@
 {
-  "checkpoint_id": "issue19-scene02-source-guided-reconstruction-pilot-prepared",
+  "checkpoint_id": "issue19-jen-5s-object-level-animation-poc-complete",
   "repository": "home-movie-puppet-restoration",
-  "code_baseline_commit": "600ef22",
-  "handover_commit": "pending-push",
+  "code_baseline_commit": "d243b9a",
+  "handover_commit": "pending-commit",
   "working_tree_state_at_handover": "clean; project media and outputs remain ignored",
   "active_technique": "TECHNIQUE.md",
   "policy_contract": "docs/source-asset-reuse-policy-frozen-acceptance.json",
-  "issue19_acceptance_contract": "docs/issue19-scene02-reconstruction-frozen-acceptance.json",
+  "issue19_acceptance_contract": "docs/issue19-jen-5s-animation-poc-frozen-acceptance.json",
   "active_scene_manifest": "docs/infrastructure/scene02-issue19-scene-graph.json",
   "workflow_files": [
-    "src/puppet_restore/runpod_vace_pilot_worker.py",
-    "src/puppet_restore/cloud_gpu_driver.py",
-    "scripts/quarantine_issue19_mislabelled_assets.py",
-    "scripts/build_issue19_scene_graph.py",
-    "scripts/build_issue19_master_asset_library.py",
-    "scripts/prepare_issue19_runpod_pilot.py",
+    "scripts/stage_issue19_jen_5s_anchors.py",
+    "scripts/build_issue19_jen_5s_animation_poc.py",
+    "scripts/build_issue19_still_poc_stage1_and_assets.py",
+    "scripts/build_issue19_still_poc_stage2_composite.py",
+    "scripts/build_issue19_still_poc_stage3_deliverables.py",
+    "docs/issue19-jen-5s-animation-poc-frozen-acceptance.json",
+    "tests/test_issue19_jen_5s_animation_poc_acceptance.py",
     "docs/infrastructure/scene02-issue19-scene-graph.json",
-    "docs/infrastructure/scene02-issue19-master-asset-library.json",
-    "docs/infrastructure/issue19-specialist-tool-matrix.json",
-    "docs/infrastructure/ISSUE19_SPECIALIST_TOOL_EVALUATION.md",
-    "docs/infrastructure/issue19-runpod-pilot-plan.json",
-    "tests/test_issue19_scene02_reconstruction_acceptance.py"
+    "docs/infrastructure/scene02-issue19-master-asset-library.json"
   ],
   "reference_inputs": [
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_still_poc/preserved_experimental_baselines/jen_f5803_baseline_1920x808.png",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_still_poc/preserved_experimental_baselines/animal_f5992_baseline_1920x808.png",
     "docs/infrastructure/scene02-issue19-scene-graph.json",
     "docs/infrastructure/scene02-issue19-master-asset-library.json",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/quarantine_issue19_artifact_mislabelled_as_jen/QUARANTINE_MANIFEST.json",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_reconstruction/pilot_bundle/runpod_issue19_pilot_job.json",
     "projects/puppet-theatre/sources",
     "projects/puppet-theatre/references"
   ],
   "best_known_outputs": [
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_reconstruction/step1_scene_audit/scene_graph_shot1_layout_and_artifact.png",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_reconstruction/step1_scene_audit/stage1_artifact_removal_preview.png",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_reconstruction/step2_master_assets/issue19_master_asset_library_sheet.png",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_reconstruction/pilot_bundle/work_bundle.tar",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_reconstruction/pilot_bundle/runpod_issue19_pilot_job.json"
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_jen_5s_anim_poc/issue19_jen_5s_anim_reconstructed_1920x808.mp4",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_jen_5s_anim_poc/issue19_jen_5s_anim_comparison_orig_vs_rec.mp4",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_jen_5s_anim_poc/01_representative_frames_contact_sheet.png",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_jen_5s_anim_poc/jen_5s_poc_report.json",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_still_poc/preserved_experimental_baselines/jen_f5803_baseline_1920x808.png",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_still_poc/preserved_experimental_baselines/animal_f5992_baseline_1920x808.png"
   ],
-  "approval_status": "issue19_pilot_prepared_awaiting_runpod_budget_authorization",
+  "approval_status": "issue19_jen_5s_animation_poc_awaiting_owner_visual_review",
   "known_defects": [
-    "Dark Crystal RunPod live_enabled is false and previous Funeral authorization expired 2026-12-20; explicit owner spending authorization required before provisioning the A40 pilot pod.",
-    "REQ-28 (off-host independent watchdog) remains open in cloud-gpu-controller."
+    "Minor ~5-frame (0.21s) mid-transition forked outer-arm alpha edge and lip blend around f=5796..5800 between f=5793 (tucked arm) and f=5803 (braced arm); can be resolved with one intermediate neutral-gray anchor once Nano Banana quota resets.",
+    "Post-anchor performance (f=5804..5839) uses spatially regularized workprint RAFT flow over isolated f=5803 RGBA (preserves head tilt/sway cleanly without VHS notches, though fine lip/eye micro-articulation remains gentler than per-frame puppetry).",
+    "REQ-28 (off-host independent watchdog) remains open in cloud-gpu-controller; live_enabled is false."
   ],
   "result_categories": {
     "approved": "owner-approved only",
-    "provisional": "Issue #19 scene graph, Master asset library, quarantine, frozen acceptance tests, specialist tool evaluation, and RunPod Wan2.1-VACE pilot package ready for execution upon authorization",
-    "rejected": "Earlier hybrid restoration baselines (production_complete_523f/ and corrective_v2/production_523f_corrected/) preserved untouched for REQ-08 comparison; mislabelled Shot 1 artifact-as-Jen outputs quarantined",
+    "provisional": "Issue #19 5-second Jen object-level multi-layer animation POC (all REQ-01..REQ-06 frozen checks pass; awaiting owner visual review) and preserved single-frame experimental baselines (Jen f=5803, Furry Animal f=5992)",
+    "rejected": "Whole-frame Wan2.1-VACE-1.3B depth & gray pilots (j5096e34060) and earlier hybrid restoration baselines (production_complete_523f/, corrective_v2/) preserved untouched as comparators",
     "experimental": "older direct/generated endpoint and research runs"
   }
 }
