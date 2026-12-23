@@ -543,15 +543,10 @@ def _run_main(args: argparse.Namespace) -> None:
             )
             out_sub = out_frames_root / ex_id / tag
             out_sub.mkdir(parents=True, exist_ok=True)
-            # Save all reconstructed frames cleanly as high-quality JPEG q=96 (compact for RunPod transfer, ~35 MB total!)
-            # plus exact lossless PNGs on frozen visual review frames.
-            f_lo = int(cfg["frames"][0])
-            review_set = set(cfg.get("review_frames", []))
+            # Save reconstructed frames at native working resolution (JPEG q=95 -> ~28 MB total tar,
+            # well under controller's 128 MB max_output_mb transfer cap; local assembler upscales via Lanczos4!)
             for idx, im in enumerate(rec_bgr):
-                im_1920 = cv2.resize(im, (1920, 808), interpolation=cv2.INTER_LANCZOS4)
-                cv2.imwrite(str(out_sub / f"f_{idx:04d}.jpg"), im_1920, [int(cv2.IMWRITE_JPEG_QUALITY), 96])
-                if (f_lo + idx) in review_set:
-                    cv2.imwrite(str(out_sub / f"review_f{f_lo + idx:04d}.png"), im_1920)
+                cv2.imwrite(str(out_sub / f"f_{idx:04d}.jpg"), im, [int(cv2.IMWRITE_JPEG_QUALITY), 95])
             qc = _measure_excerpt_qc(data["clean_bgr"], rec_bgr, is_shot1=(ex_id == "excerpt_a_shot1_swim_and_artifact"))
             qc["runtime_seconds"] = round(time.time() - t_ex, 1)
             model_metrics[ex_id] = qc
