@@ -205,7 +205,7 @@ def main() -> None:
             "--bundle",
             "../inputs/work_bundle.tar",
             "--out-dir",
-            ".",
+            "../outputs",
             "--model-id",
             "Wan-AI/Wan2.1-VACE-1.3B-diffusers",
             "--width",

@@ -42,24 +42,26 @@ from typing import Any
 
 
 def _ensure_dependencies() -> None:
-    """Install exact pinned PyTorch-2.5.1 / NumPy-1.26.4 compatible Apache-2.0 inference packages.
+    """Install ONLY missing pinned Apache-2.0 inference packages without touching conda torch/numpy/Pillow.
 
-    Constrains `torch` to the container's preinstalled CUDA build so pip can never replace it,
-    and pins exact 2025/2026 releases verified to have Linux x86_64 cp311 binary wheels.
+    `pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime` already preinstalls conda `torch`, `numpy`,
+    and `Pillow`. Asking pip to replace conda-managed `numpy` or `Pillow` fails when pip cannot
+    uninstall conda dist-info. We lock preinstalled versions via `-c` and install only the missing
+    wheel packages with `--root-user-action=ignore`.
     """
     import tempfile
 
-    # Lock preinstalled CUDA PyTorch version so pip never upgrades/overwrites it!
-    constraints_lines = ["numpy==1.26.4"]
-    try:
-        import torch  # preinstalled in pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime
-        base_ver = torch.__version__.split("+")[0]
-        constraints_lines.append(f"torch=={base_ver}")
-    except Exception:
-        pass
+    constraints_lines: list[str] = []
+    for mod_name, pkg_name in (("torch", "torch"), ("numpy", "numpy"), ("PIL", "Pillow")):
+        try:
+            mod = __import__(mod_name)
+            ver = getattr(mod, "__version__", None)
+            if ver:
+                constraints_lines.append(f"{pkg_name}=={str(ver).split('+')[0]}")
+        except Exception:
+            pass
 
     pkgs = [
-        "numpy==1.26.4",
         "huggingface-hub==0.34.4",
         "tokenizers==0.21.4",
         "safetensors==0.5.3",
@@ -71,16 +73,20 @@ def _ensure_dependencies() -> None:
         "ftfy==6.3.1",
         "hf-transfer==0.1.9",
         "opencv-python-headless==4.11.0.86",
-        "Pillow==11.1.0",
     ]
     with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as cf:
         cf.write("\n".join(constraints_lines) + "\n")
         cpath = cf.name
     try:
-        subprocess.run(
-            [sys.executable, "-m", "pip", "install", "--no-cache-dir", "-c", cpath, "-q", *pkgs],
-            check=True,
-        )
+        cmd = [
+            sys.executable, "-m", "pip", "install",
+            "--no-cache-dir", "--root-user-action=ignore", "--disable-pip-version-check",
+            "-c", cpath, "-q", *pkgs,
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True)
+        if res.returncode != 0:
+            err_tail = (res.stderr or res.stdout or "").strip()[-600:]
+            raise RuntimeError(f"pip install failed (rc={res.returncode}): {err_tail}")
     finally:
         try:
             os.unlink(cpath)
@@ -425,10 +431,10 @@ def main() -> None:
             )
         except Exception:
             pass
+        # Print concise error FIRST so even a 500-char log prefix captures the exact root cause!
+        head_msg = f"FATAL_WORKER_ERROR: {type(exc).__name__}: {str(exc)[:320]}"
+        print(head_msg, file=sys.stderr, flush=True)
         print(tb, file=sys.stderr, flush=True)
-        # Concise tail-safe summary (<=350 chars) so cloud-gpu-controller's log tail ALWAYS captures root cause!
-        tail_msg = f"FATAL_WORKER_ERROR: {type(exc).__name__}: {str(exc)[:260]}"
-        print(tail_msg, file=sys.stderr, flush=True)
         sys.exit(1)
 
 
@@ -454,14 +460,16 @@ def _run_main(args: argparse.Namespace) -> None:
     vram_total_gb = preflight["vram_total_gb"]
     print(f"[RunPod VACE Worker] GPU={gpu_name} ({vram_total_gb} GB VRAM), model={args.model_id}", flush=True)
 
-    work = args.out_dir / "work"
+    work_base = Path(os.environ.get("CGC_WORK", str(args.out_dir)))
+    work = work_base / "work"
     work.mkdir(parents=True, exist_ok=True)
     with tarfile.open(args.bundle, "r") as tf:
         tf.extractall(work)
 
     manifest = json.loads((work / "pilot_manifest.json").read_text(encoding="utf-8"))
-    out_frames_root = args.out_dir / "pilot_frames"
+    out_frames_root = work_base / "pilot_frames"
     out_frames_root.mkdir(parents=True, exist_ok=True)
+    args.out_dir.mkdir(parents=True, exist_ok=True)
 
     # Stage 1 & 2: Clean artifact removal (Excerpt A) + temporally consistent Depth Anything control for all 3 excerpts
     prepared_excerpts: dict[str, dict[str, Any]] = {}
