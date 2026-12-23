@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "issue": 20,
+  "related_issues": [19, 21],
+  "title": "Hybrid restoration Phase 1: horizontal damage correction and approved video baseline",
+  "frozen_before_implementation": true,
+  "source_media": {
+    "workprint_path": "projects/puppet-theatre/sources/original-workprint.mp4",
+    "workprint_sha256": "98D4C1C6089BFC0A6D77FBCFB37E8E0A336BC710091A6E637527281469236F27",
+    "master_path": "projects/puppet-theatre/sources/good-quality-master.mp4",
+    "master_sha256": "B5C9B212BAC462C8B343E222AADE82CC207D1B6D0652B7A0454CC50A57F0AB8F",
+    "native_width": 1280,
+    "native_height": 720,
+    "active_y_start": 40,
+    "active_y_end": 680,
+    "r_frame_rate": "24000/1001"
+  },
+  "pilot_intervals": {
+    "shot1_pilot": {
+      "shot_id": "shot1",
+      "start_frame": 5710,
+      "end_frame": 5748,
+      "frame_count": 39,
+      "bar_frames": [5723, 5746],
+      "bar_direction": "right_to_left"
+    },
+    "shot2_pilot": {
+      "shot_id": "shot2",
+      "start_frame": 5800,
+      "end_frame": 5839,
+      "frame_count": 40,
+      "bar_frames": [5813, 5838],
+      "bar_direction": "left_to_right"
+    }
+  },
+  "full_sequence": {
+    "start_frame": 5592,
+    "end_frame": 6114,
+    "frame_count": 523,
+    "shot_boundaries": [
+      {"shot_id": "shot1", "start": 5592, "end": 5748, "camera_mode": "locked"},
+      {"shot_id": "shot2", "start": 5749, "end": 5839, "camera_mode": "locked"},
+      {"shot_id": "shot3", "start": 5840, "end": 6078, "camera_mode": "pan_preserving", "pan_frames": [5918, 5982]},
+      {"shot_id": "master_tail", "start": 6079, "end": 6114, "camera_mode": "untouched_master"}
+    ]
+  },
+  "thresholds": {
+    "req02_synthetic_residual_alignment_max_rms_px": 1.0,
+    "req03_synthetic_bar_mask_min_iou": 0.95,
+    "req03_static_background_max_abs_error_int": 0,
+    "req03_unaffected_pixel_max_abs_error_int": 0,
+    "req04_moving_subject_trajectory_max_rms_px": 1.0,
+    "req04_clean_passthrough_max_abs_error_int": 0,
+    "req05_invalid_donor_samples_max": 0,
+    "req05_cross_shot_donor_samples_max": 0,
+    "req05_invalid_shift_samples_max": 0
+  }
+}
