@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "issue": 19,
+  "experiment_id": "issue19-jen-5s-animation-poc",
+  "frozen_before_implementation": true,
+  "interval": {
+    "workprint_start_frame": 5720,
+    "workprint_end_frame": 5839,
+    "frame_count": 120,
+    "fps": 24,
+    "duration_seconds": 5.0,
+    "width": 1920,
+    "height": 808,
+    "shot1_tail_frames": [5720, 5748],
+    "shot2_jen_emerging_frames": [5749, 5839],
+    "editorial_cut_local_index": 29,
+    "visual_anchor_workprint_frame": 5803,
+    "visual_anchor_local_index": 83,
+    "pre_emergence_water_only_frames": [5749, 5768],
+    "active_jen_face_frames": [5785, 5839]
+  },
+  "preserved_still_baselines": {
+    "jen_f5803": {
+      "path": "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_still_poc/preserved_experimental_baselines/jen_f5803_baseline_1920x808.png",
+      "sha256": "3fdbdffa02b8aa22e239cdd1908dee0e6e4652a5e4a9176eaa068acc3f3a56ce"
+    },
+    "animal_f5992": {
+      "path": "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_still_poc/preserved_experimental_baselines/animal_f5992_baseline_1920x808.png",
+      "sha256": "3567734754324bd5067651d69bb1379b946bfa3967facbbab6add03a3f76a659"
+    }
+  },
+  "thresholds": {
+    "req01_duration_tolerance_sec": 0.05,
+    "req02_anchor_face_min_ncc": 0.88,
+    "req02_anchor_skin_max_lab_delta": 7.0,
+    "req02_skin_min_lab_a": 129.0,
+    "req02_skin_max_green_minus_red": 0.0,
+    "req02_skin_max_temporal_std_a": 4.5,
+    "req02_skin_max_temporal_std_b": 5.5,
+    "req03_editorial_cut_min_mad": 25.0,
+    "req03_jen_vertical_centroid_min_corr": 0.85,
+    "req03_shot2_min_motion_corr": 0.55,
+    "req03_max_frozen_frame_run": 2,
+    "req03_shot1_artifact_max_upper_residual": 24.0,
+    "req03_shot1_min_wake_motion_mad": 1.2,
+    "req03_shot1_min_plant_motion_mad": 1.0,
+    "req04_l2_min_transparent_fraction": 0.45,
+    "req05_water_roi_min_temporal_mad": 1.0,
+    "req05_water_max_blue_minus_green": 15.0,
+    "req06_max_shot_luma_flicker_rms": 2.2,
+    "req06_min_face_sharpness_ratio_vs_workprint": 2.0,
+    "req06_max_green_dominant_pixel_ratio_in_jen": 0.03
+  },
+  "required_representative_frames": [5720, 5734, 5748, 5755, 5773, 5785, 5793, 5803, 5814, 5826, 5839]
+}
