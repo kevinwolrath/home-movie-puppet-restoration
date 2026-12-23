@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "issue": 19,
-  "generated_at_utc": "2026-12-22T22:57:43.830267+00:00",
+  "generated_at_utc": "2026-12-23T01:07:29.396535+00:00",
   "execution_target": "runpod_cloud_gpu",
   "owner_pc_heavy_gpu_forbidden": true,
   "uses_batface_authorization": false,
@@ -40,7 +40,7 @@
   "pilot_bundle": {
     "bundle_tar_path": "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_reconstruction/pilot_bundle/work_bundle.tar",
     "bundle_size_mb": 97.7,
-    "bundle_sha256": "0c6b4ff6c53f3e01f10dc1ca2667008f381d497642f454dee0c909175c3a88ac",
+    "bundle_sha256": "9a82a445f5d9e01b1fb567a313a54bfcda032ac95eae700e493648919ee05009",
     "job_spec_path": "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_reconstruction/pilot_bundle/runpod_issue19_pilot_job.json",
     "worker_script_path": "src/puppet_restore/runpod_vace_pilot_worker.py"
   },

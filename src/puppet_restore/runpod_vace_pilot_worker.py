@@ -33,6 +33,7 @@ import subprocess
 import sys
 import tarfile
 import time
+import traceback
 from pathlib import Path
 from typing import Any
 
@@ -41,21 +42,29 @@ from typing import Any
 
 
 def _ensure_dependencies() -> None:
-    """Install required open-source Apache-2.0 inference packages inside ephemeral RunPod container."""
+    """Install exact pinned PyTorch-2.5.1 / NumPy-1.x compatible Apache-2.0 inference packages.
+
+    Unpinned `diffusers` / `transformers` / `accelerate` / `opencv-python-headless` resolve to
+    2026 major releases (`diffusers>=0.43`, `transformers>=5.x`, `numpy>=2.x`) that require
+    `torch>=2.6` and break the `pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime` container ABI.
+    Every pin below has a verified `manylinux_x86_64` cp311 or `py3-none-any` wheel.
+    """
     pkgs = [
-        "diffusers>=0.33.0",
-        "transformers>=4.49.0",
-        "accelerate>=1.3.0",
-        "sentencepiece",
-        "protobuf",
-        "ftfy",
-        "hf_transfer",
+        "numpy==1.26.4",
+        "huggingface-hub==0.34.4",
+        "tokenizers==0.21.4",
+        "safetensors==0.5.3",
+        "diffusers==0.35.2",
+        "transformers==4.55.4",
+        "accelerate==1.6.0",
+        "sentencepiece==0.2.0",
+        "protobuf==5.29.4",
+        "ftfy==6.3.1",
+        "hf-transfer==0.1.9",
+        "opencv-python-headless==4.11.0.86",
         "Pillow",
-        "imageio[ffmpeg]",
-        "opencv-python-headless",
-        "huggingface_hub",
     ]
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q", *pkgs], check=True)
+    subprocess.run([sys.executable, "-m", "pip", "install", "--no-cache-dir", "-q", *pkgs], check=True)
 
 
 def _pad_4n_plus_1(frames: list[Any]) -> tuple[list[Any], int]:
@@ -309,17 +318,50 @@ def main() -> None:
     parser.add_argument("--height", type=int, default=544)  # 2.35:1 exact match to 1920x808, divisible by 16!
     parser.add_argument("--steps", type=int, default=36)
     args = parser.parse_args()
+    try:
+        _run_main(args)
+    except Exception as exc:
+        tb = traceback.format_exc()
+        err_report = {
+            "issue": 19,
+            "status": "failed",
+            "error_type": type(exc).__name__,
+            "error_message": str(exc),
+            "traceback": tb,
+        }
+        try:
+            args.out_dir.mkdir(parents=True, exist_ok=True)
+            (args.out_dir / "gpu_execution_report.json").write_text(
+                json.dumps(err_report, indent=2), encoding="utf-8"
+            )
+        except Exception:
+            pass
+        print(tb, file=sys.stderr, flush=True)
+        # Concise tail-safe summary (<=350 chars) so cloud-gpu-controller's log tail ALWAYS captures root cause!
+        tail_msg = f"FATAL_WORKER_ERROR: {type(exc).__name__}: {str(exc)[:260]}"
+        print(tail_msg, file=sys.stderr, flush=True)
+        sys.exit(1)
 
+
+def _run_main(args: argparse.Namespace) -> None:
     t0 = time.time()
-    print("[RunPod VACE Worker] Installing open-source Apache-2.0 inference dependencies...", flush=True)
+    print("[RunPod VACE Worker] Installing pinned PyTorch-2.5.1 inference dependencies...", flush=True)
     _ensure_dependencies()
 
     import cv2
+    import diffusers
     import numpy as np
     import torch
+    import transformers
     from PIL import Image
     from diffusers import AutoencoderKLWan, WanVACEPipeline
     from diffusers.schedulers.scheduling_unipc_multistep import UniPCMultistepScheduler
+
+    print(
+        f"[RunPod VACE Worker] Versions: torch={torch.__version__} numpy={np.__version__} "
+        f"diffusers={diffusers.__version__} transformers={transformers.__version__} cv2={cv2.__version__}",
+        flush=True,
+    )
 
     assert torch.cuda.is_available(), "CUDA GPU required on RunPod"
     gpu_name = torch.cuda.get_device_name(0)
