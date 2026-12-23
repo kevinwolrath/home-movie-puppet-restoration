@@ -1,50 +1,44 @@
 {
-  "checkpoint_id": "issue19-jen-5s-object-level-animation-poc-complete",
+  "checkpoint_id": "issue20-horizontal-damage-pilot-complete-awaiting-visual-approval",
   "repository": "home-movie-puppet-restoration",
-  "code_baseline_commit": "d243b9a",
+  "code_baseline_commit": "14e1091",
   "handover_commit": "pending-commit",
   "working_tree_state_at_handover": "clean; project media and outputs remain ignored",
   "active_technique": "TECHNIQUE.md",
   "policy_contract": "docs/source-asset-reuse-policy-frozen-acceptance.json",
-  "issue19_acceptance_contract": "docs/issue19-jen-5s-animation-poc-frozen-acceptance.json",
+  "issue20_acceptance_contract": "docs/issue20-horizontal-damage-frozen-acceptance.json",
   "active_scene_manifest": "docs/infrastructure/scene02-issue19-scene-graph.json",
   "workflow_files": [
-    "scripts/stage_issue19_jen_5s_anchors.py",
-    "scripts/build_issue19_jen_5s_animation_poc.py",
-    "scripts/build_issue19_still_poc_stage1_and_assets.py",
-    "scripts/build_issue19_still_poc_stage2_composite.py",
-    "scripts/build_issue19_still_poc_stage3_deliverables.py",
-    "docs/issue19-jen-5s-animation-poc-frozen-acceptance.json",
-    "tests/test_issue19_jen_5s_animation_poc_acceptance.py",
-    "docs/infrastructure/scene02-issue19-scene-graph.json",
-    "docs/infrastructure/scene02-issue19-master-asset-library.json"
+    "src/puppet_restore/horizontal_damage_correction.py",
+    "scripts/run_issue20_horizontal_damage_correction.py",
+    "docs/issue20-horizontal-damage-frozen-acceptance.json",
+    "tests/test_issue20_horizontal_damage_acceptance.py"
   ],
   "reference_inputs": [
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_still_poc/preserved_experimental_baselines/jen_f5803_baseline_1920x808.png",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_still_poc/preserved_experimental_baselines/animal_f5992_baseline_1920x808.png",
-    "docs/infrastructure/scene02-issue19-scene-graph.json",
-    "docs/infrastructure/scene02-issue19-master-asset-library.json",
+    "projects/puppet-theatre/sources/original-workprint.mp4",
+    "projects/puppet-theatre/sources/good-quality-master.mp4",
     "projects/puppet-theatre/sources",
     "projects/puppet-theatre/references"
   ],
   "best_known_outputs": [
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_jen_5s_anim_poc/issue19_jen_5s_anim_reconstructed_1920x808.mp4",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_jen_5s_anim_poc/issue19_jen_5s_anim_comparison_orig_vs_rec.mp4",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_jen_5s_anim_poc/01_representative_frames_contact_sheet.png",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_jen_5s_anim_poc/jen_5s_poc_report.json",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_still_poc/preserved_experimental_baselines/jen_f5803_baseline_1920x808.png",
-    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_still_poc/preserved_experimental_baselines/animal_f5992_baseline_1920x808.png"
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue20_pilot/shot1_pilot_corrected_lossless_1280x720.mkv",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue20_pilot/shot1_pilot_comparison_orig_vs_corr.mp4",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue20_pilot/shot2_pilot_corrected_lossless_1280x720.mkv",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue20_pilot/shot2_pilot_comparison_orig_vs_corr.mp4",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue20_pilot/pilot_crops_before_after_shot1.png",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue20_pilot/pilot_crops_before_after_shot2.png",
+    "projects/puppet-theatre/outputs/scene-02-0358-0413/issue20_pilot/issue20_pilot_baseline_manifest.json"
   ],
-  "approval_status": "issue19_jen_5s_animation_poc_awaiting_owner_visual_review",
+  "approval_status": "issue20_pilot_unapproved_awaiting_owner_visual_review",
   "known_defects": [
-    "Minor ~5-frame (0.21s) mid-transition forked outer-arm alpha edge and lip blend around f=5796..5800 between f=5793 (tucked arm) and f=5803 (braced arm); can be resolved with one intermediate neutral-gray anchor once Nano Banana quota resets.",
-    "Post-anchor performance (f=5804..5839) uses spatially regularized workprint RAFT flow over isolated f=5803 RGBA (preserves head tilt/sway cleanly without VHS notches, though fine lip/eye micro-articulation remains gentler than per-frame puppetry).",
+    "Pilot manifest remains strictly unapproved (`approved: false`) pending owner visual review; full 523-frame execution is intentionally gated until pilot sign-off.",
+    "High-motion occluded regions directly underneath opaque vertical tape bars (e.g. Jen's cheek/eye on f=5820..5822, ~5.5% of frame; pond splash on f=5734, ~1.5% of frame) are explicitly flagged as UNRECOVERABLE_OCCLUDED in confidence_maps.npz rather than claiming fabricated detail.",
     "REQ-28 (off-host independent watchdog) remains open in cloud-gpu-controller; live_enabled is false."
   ],
   "result_categories": {
     "approved": "owner-approved only",
-    "provisional": "Issue #19 5-second Jen object-level multi-layer animation POC (all REQ-01..REQ-06 frozen checks pass; awaiting owner visual review) and preserved single-frame experimental baselines (Jen f=5803, Furry Animal f=5992)",
-    "rejected": "Whole-frame Wan2.1-VACE-1.3B depth & gray pilots (j5096e34060) and earlier hybrid restoration baselines (production_complete_523f/, corrective_v2/) preserved untouched as comparators",
-    "experimental": "older direct/generated endpoint and research runs"
+    "provisional": "Issue #20 short real-footage horizontal-damage pilot (all 21 frozen tests pass; awaiting owner visual review before full 523-frame run)",
+    "rejected": "Earlier whole-frame Wan2.1-VACE-1.3B pilots and hybrid colorized baselines preserved untouched as comparators",
+    "experimental": "Issue #19 preserved single-frame stills (Jen f=5803, Furry Animal f=5992) and 5-second Jen animation POC (paused downstream of #20)"
   }
 }

@@ -1,22 +1,21 @@
-# Next task — Issue #19: Owner Visual Review of 5-Second Jen Animation POC
+# Next task — Issue #20: Owner Pilot Visual Review -> Full 523-Frame Horizontal Damage Baseline
 
 ## Objective
 
-Await owner visual review of the completed **5-Second Jen Animation Proof of Concept** (`WP f=5720..5839`, `120f`, `24 fps`, `1920×808`, synchronized workprint audio) posted to GitHub Issue #19.
+Await explicit owner visual review of the completed **Issue #20 Short Real-Footage Pilot** (`Shot 1: f=5710..5748` and `Shot 2: f=5800..5839`, native `1280×720`, horizontal recording damage only).
 
-Do **not** proceed to the furry antennaed animal animation, other scenes, or any paid RunPod GPU execution until the owner reviews the Jen 5-second animation POC and decides whether to:
+Do **not** apply to the full 523-frame Mystic Valley sequence (`f=5592..6114`), promote any baseline (`approved: true`), start Issue #21 Stage A/B, or resume Issue #19 restoration until the owner reviews and approves the pilot footage.
 
-1. Approve the object-level multi-layer animation approach (and optionally refine the brief ~5-frame `f=5796..5800` tucked-to-wide arm opening transition with one additional mid-pose anchor once Nano Banana quota resets), and then extend the same object-level methodology to the furry antennaed animal (`Shot 3`); or
-2. Request specific visual or motion adjustments to Jen's 5-second animation first.
+## Pilot deliverables awaiting visual review
 
-## Deliverables awaiting review
+- Shot 1 Original vs Corrected comparison MP4 (`f=5710..5748`): `projects/puppet-theatre/outputs/scene-02-0358-0413/issue20_pilot/shot1_pilot_comparison_orig_vs_corr.mp4`
+- Shot 2 Original vs Corrected comparison MP4 (`f=5800..5839`): `projects/puppet-theatre/outputs/scene-02-0358-0413/issue20_pilot/shot2_pilot_comparison_orig_vs_corr.mp4`
+- Shot 1 before/after crops & validity sheet: `projects/puppet-theatre/outputs/scene-02-0358-0413/issue20_pilot/pilot_crops_before_after_shot1.png`
+- Shot 2 before/after crops & validity sheet: `projects/puppet-theatre/outputs/scene-02-0358-0413/issue20_pilot/pilot_crops_before_after_shot2.png`
+- Unapproved pilot manifest (`approved: false`): `projects/puppet-theatre/outputs/scene-02-0358-0413/issue20_pilot/issue20_pilot_baseline_manifest.json`
 
-- Standalone 5s video (`1920×808`, `24 fps`, audio): `projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_jen_5s_anim_poc/issue19_jen_5s_anim_reconstructed_1920x808.mp4`
-- Synchronized Original vs Reconstructed comparison: `projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_jen_5s_anim_poc/issue19_jen_5s_anim_comparison_orig_vs_rec.mp4`
-- Representative frames contact sheet: `projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_jen_5s_anim_poc/01_representative_frames_contact_sheet.png`
-- 11 full-resolution (`1920×808`) PNG frames: `projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_jen_5s_anim_poc/representative_frames_1920x808/`
-- Frozen QC report: `projects/puppet-theatre/outputs/scene-02-0358-0413/issue19_jen_5s_anim_poc/jen_5s_poc_report.json`
+## Completion condition (after pilot approval)
 
-## Completion condition
-
-- Owner reviews the 5-second Jen animation videos and Issue #19 report and provides explicit approval or corrective direction. GitHub Issue #19 remains **OPEN**.
+1. Owner approves pilot before-and-after footage and motion preservation.
+2. Run `--mode full` across all `523` frames (`f=5592..6114`, preserving Shot 3's genuine `-823 px` camera pan `f=5918..5982` and untouched pixel-identical HD Master tail `f=6079..6114`).
+3. Obtain explicit owner visual approval of the full 523-frame lossless candidate before promoting it (`approved: true`), documenting in `TECHNIQUE.md` / `AGENTS.md`, and proceeding to Issue #21 Stage A.
